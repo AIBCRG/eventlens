@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Lab · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>
+#fI{min-height:150px;cursor:crosshair;touch-action:none}#fL{min-height:220px}#fE{min-height:110px}
+.panelLab{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute);margin:2px 2px -4px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Pixel Lab</h1><p>Every pixel of an event camera works on its own. Here you watch one pixel decide, moment by moment, when to fire. Draw a brightness signal with your finger or pick one, then see the log response, the reference level and the events it produces.</p>
+  <div class="meta"><span class="chip">Intro</span><span class="chip">15 min</span><span class="chip">Concept: how one pixel decides</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>Why event pixels respond to <i>relative</i> change (log brightness)</li><li>How the contrast threshold sets the number of events</li><li>What the refractory period and noise do</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <div class="seg" id="sig" aria-label="Signal"></div>
+    <div class="panelLab"><span>1 · Brightness I(t), linear. Draw here.</span><span class="num" id="ratio"></span></div>
+    <div class="fig" id="fI"><canvas id="cI" aria-label="Brightness over time; draw to change it"></canvas></div>
+    <div class="panelLab"><span>2 · Log brightness, reference level and threshold band</span></div>
+    <div class="fig" id="fL"><canvas id="cL"></canvas></div>
+    <div class="panelLab"><span>3 · Events: ON up, OFF down. Grey dots are a 30 fps frame camera.</span></div>
+    <div class="fig" id="fE"><canvas id="cE"></canvas></div>
+    <div class="legend"><span><i class="dot" style="background:var(--ink)"></i>log I</span><span><i class="dot" style="background:var(--warn)"></i>reference</span><span><i class="dot" style="background:var(--soft);border:1px solid var(--line)"></i>± threshold band</span><span><i class="dot" style="background:var(--on)"></i>ON</span><span><i class="dot" style="background:var(--off)"></i>OFF</span></div>
+  </div>
+  <div class="card ctl">
+    <h2>Pixel settings</h2>
+    <div id="params"></div>
+    <div class="kpis" id="kpis"></div>
+    <button id="bReset">Reset settings</button>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Predict, then check.</b> Choose <i>Step</i>. The brightness doubles. With threshold 0.20, how many ON events do you expect?<q>Hint: ln 2 ≈ 0.69.</q></li>
+    <li><b>Brighter room, same step.</b> Raise <i>Overall brightness</i> to ×10. Does the number of events change? Why not?</li>
+    <li><b>Slow ramp.</b> Pick <i>Ramp</i>. Are the events evenly spaced in time? What sets the spacing?</li>
+    <li><b>Too fast.</b> Pick <i>Flicker</i>, then raise the refractory period until events start to disappear. What does that mean for very fast motion?</li>
+    <li><b>Design a signal.</b> Draw a curve that gives only OFF events, and one that gives exactly five ON events.</li>
+    <li><b>Darkness.</b> Pick <i>Dim fade</i> and raise the log floor. Why might a real pixel be less sensitive in the dark?</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p>The photoreceptor converts brightness I to a voltage roughly proportional to its logarithm. The pixel stores a reference level and fires when the log signal has moved far enough from it:</p>
+    <p class="formula">L(t) = ln(I(t) + ε) &nbsp;&nbsp; event when |L(t) − L<sub>ref</sub>| ≥ θ</p>
+    <p>Brighter gives an ON event, darker an OFF event. After each event the reference moves by θ, so a large change gives several events in a row. Because ln(2I) − ln(I) = ln 2 at any brightness, a pixel sees <i>contrast</i>, not absolute light. A threshold of θ = 0.2 means about a 22 % change is needed (e<sup>0.2</sup> ≈ 1.22).</p>
+    <p>After firing, the pixel ignores changes for the refractory period. Shot noise adds random events even when nothing changes.</p>
+    <details><summary>Model limits</summary><p class="note">Real pixels also have a finite bandwidth (they low-pass the signal, more so in the dark), threshold drift with temperature, and different ON and OFF behaviour. This model keeps the essentials only.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('pixel');EL.footer();
+const T=1,NS=4000,ND=400;            // seconds shown, simulation samples, drawable control points
+const P0={thrOn:0.2,thrOff:0.2,refr:0,shot:0,eps:1,gain:1,freq:4};
+const P={...P0};
+const defs=[
+ {k:'thrOn',label:'ON threshold θ',min:0.05,max:0.8,step:0.01,fmt:v=>v.toFixed(2)+' log'},
+ {k:'thrOff',label:'OFF threshold θ',min:0.05,max:0.8,step:0.01,fmt:v=>v.toFixed(2)+' log'},
+ {k:'refr',label:'Refractory period',min:0,max:60,step:0.5,fmt:v=>v.toFixed(1)+' ms'},
+ {k:'shot',label:'Shot noise',min:0,max:30,step:0.5,fmt:v=>v.toFixed(1)+' Hz'},
+ {k:'eps',label:'Log floor ε',min:0.1,max:60,step:0.1,fmt:v=>v.toFixed(1)},
+ {k:'gain',label:'Overall brightness',min:0.1,max:100,step:0.01,log:true,fmt:v=>'×'+(v<1?v.toFixed(2):v<10?v.toFixed(1):v.toFixed(0))},
+ {k:'freq',label:'Signal frequency (sine, flicker)',min:0.5,max:60,step:0.5,fmt:v=>v.toFixed(1)+' Hz'}
+];
+const F=EL.fields(EL.$('#params'),defs,P,()=>run());
+EL.$('#bReset').onclick=()=>{Object.assign(P,P0);F.update();run()};
+let ctrl=new Float32Array(ND),kind='step';
+const SIGS=[['step','Step'],['ramp','Ramp'],['sine','Sine'],['flicker','Flicker'],['dim','Dim fade'],['draw','Draw your own']];
+function preset(k){kind=k;for(let i=0;i<ND;i++){const t=i/(ND-1)*T;let v;
+ if(k==='step')v=t<0.3?50:t<0.7?100:50;else if(k==='ramp')v=20+200*Math.min(1,Math.max(0,(t-0.1)/0.8));
+ else if(k==='sine')v=80+50*Math.sin(2*Math.PI*P.freq*t);else if(k==='flicker')v=(Math.sin(2*Math.PI*P.freq*t)>0)?160:40;
+ else if(k==='dim')v=2+6*Math.max(0,1-Math.abs(t-0.5)*2.2);else v=ctrl[i]||60;ctrl[i]=v}}
+EL.seg(EL.$('#sig'),SIGS,kind,v=>{if(v!=='draw')preset(v);else kind='draw';run()});
+const sampleI=t=>{const u=t/T*(ND-1),i=Math.min(ND-2,Math.max(0,Math.floor(u))),f=u-i;return(ctrl[i]*(1-f)+ctrl[i+1]*f)*P.gain};
+let res=null;
+function run(){
+ if(kind==='sine'||kind==='flicker')preset(kind);
+ const S=new EL.Sensor(1,1,{thrOn:P.thrOn,thrOff:P.thrOff,refr:P.refr/1000,shot:P.shot,seed:11}),ev=new EL.Events(),L=new Float32Array(1);
+ const ts=new Float64Array(NS+1),lv=new Float64Array(NS+1),ref=new Float64Array(NS+1),Iv=new Float64Array(NS+1);
+ for(let k=0;k<=NS;k++){const t=k/NS*T,I=sampleI(t);Iv[k]=I;L[0]=Math.log(I+P.eps);ts[k]=t;lv[k]=L[0];S.step(L,(k-1)/NS*T,t,ev);ref[k]=S.ref[0]}
+ res={ev,ts,lv,ref,Iv};draw();
+ let on=0;for(let i=0;i<ev.n;i++)on+=ev.p[i];
+ EL.$('#kpis').innerHTML=[[on,'ON events'],[ev.n-on,'OFF events'],[EL.fmtN(ev.n/T)+'/s','mean rate'],['+'+((Math.exp(P.thrOn)-1)*100).toFixed(0)+' %','change for one ON event']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('');
+}
+function draw(){
+ if(!res)return;const {ev,ts,lv,ref,Iv}=res,ink=EL.css('--ink'),on=EL.css('--on'),off=EL.css('--off'),warn=EL.css('--warn'),soft=EL.css('--soft'),mute=EL.css('--mute');
+ const step=Math.max(1,Math.floor(NS/1200));
+ let iMax=0;for(const v of Iv)iMax=Math.max(iMax,v);iMax=Math.max(iMax*1.15,1e-3);
+ const pI=[];for(let k=0;k<=NS;k+=step)pI.push([ts[k],Iv[k]]);
+ const fr=[];for(let t=0;t<=T;t+=1/30)fr.push([t,sampleI(t)]);
+ EL.plot(EL.$('#cI'),{xr:[0,T],yr:[0,iMax],ylab:'I',series:[{pts:pI,color:ink,width:2},{pts:fr,color:mute,dots:true,line:false,r:2.5}],fmty:v=>EL.fmtK(v)});
+ let lo=1e9,hi=-1e9;for(const v of lv){lo=Math.min(lo,v);hi=Math.max(hi,v)}const pad=Math.max(P.thrOn,P.thrOff)*1.6;lo-=pad;hi+=pad;
+ const pl=[],pr=[],pu=[],pd=[];for(let k=0;k<=NS;k+=step){pl.push([ts[k],lv[k]]);pr.push([ts[k],ref[k]]);pu.push([ts[k],ref[k]+P.thrOn]);pd.push([ts[k],ref[k]-P.thrOff])}
+ const g=EL.plot(EL.$('#cL'),{xr:[0,T],yr:[lo,hi],ylab:'ln(I+ε)',series:[{pts:pu,color:mute,dash:[4,4],width:1},{pts:pd,color:mute,dash:[4,4],width:1},{pts:pr,color:warn,width:1.6,step:true},{pts:pl,color:ink,width:2}],fmty:v=>v.toFixed(1)});
+ const eo=[],ef=[];for(let i=0;i<ev.n;i++)(ev.p[i]?eo:ef).push([ev.t[i],ev.p[i]?1:-1]);
+ EL.plot(EL.$('#cE'),{xr:[0,T],yr:[-1.3,1.3],xlab:'time (s)',series:[{pts:eo,color:on,stems:true,width:1.5},{pts:ef,color:off,stems:true,width:1.5}],fmty:v=>v===1?'ON':v===-1?'OFF':v===0?'':'',hlines:[{y:0,color:mute}]});
+ EL.$('#ratio').textContent='frame camera: 30 samples · event pixel: '+ev.n+' events';
+}
+// drawing
+const cI=EL.$('#cI');let drawing=false,lastI=-1;
+function pdraw(e){const r=cI.getBoundingClientRect(),L=r.width<420?36:48,pw=r.width-L-10,ph=r.height-10-22;const t=EL.clamp((e.clientX-r.left-L)/pw,0,1),iMax=Math.max(...ctrl)*P.gain*1.15||300;
+ let v=EL.clamp((1-(e.clientY-r.top-10)/ph),0.005,1)*Math.max(iMax,50)/P.gain;const i=Math.round(t*(ND-1));
+ if(lastI>=0){const a=Math.min(lastI,i),b=Math.max(lastI,i),va=ctrl[lastI];for(let k=a;k<=b;k++)ctrl[k]=b===a?v:va+(v-va)*((k-lastI)/(i-lastI||1))}ctrl[i]=v;lastI=i;
+ if(kind!=='draw'){kind='draw';EL.$$('#sig button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==='draw'))}run()}
+cI.addEventListener('pointerdown',e=>{drawing=true;lastI=-1;cI.setPointerCapture(e.pointerId);pdraw(e)});
+cI.addEventListener('pointermove',e=>{if(drawing)pdraw(e)});cI.addEventListener('pointerup',()=>drawing=false);cI.addEventListener('pointercancel',()=>drawing=false);
+EL.onResize([EL.$('#fI'),EL.$('#fL'),EL.$('#fE')],draw);EL.onTheme(draw);
+preset('step');run();
+}
+</script>
+</body>
+</html>

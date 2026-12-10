@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame vs Event · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>#fH{min-height:200px}</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Frame vs Event</h1><p>A spinning wheel filmed by two cameras at once. The frame camera takes snapshots at a fixed rate with a shutter that stays open for a while. The event camera reports each change when it happens. Slow time down and compare.</p>
+  <div class="meta"><span class="chip">Intro</span><span class="chip">15 min</span><span class="chip">Concept: temporal resolution</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>Where motion blur comes from, and why events avoid it</li><li>The wagon-wheel effect (temporal aliasing)</li><li>Latency: how long until each camera reports a change</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <div class="screens">
+      <figure class="scr"><canvas id="cF" width="160" height="160"></canvas><figcaption id="capF">Frame camera</figcaption></figure>
+      <figure class="scr"><canvas id="cE" width="160" height="160"></canvas><figcaption>Event camera</figcaption></figure>
+    </div>
+    <div class="row"><button id="bPlay">Pause</button><span class="num note" id="tRead"></span></div>
+    <div class="kpis" id="kpis"></div>
+    <h2 style="margin-top:6px">Latency experiment</h2>
+    <p class="note">A light switches on at a random moment, 400 times. When does each camera first report it? The frame camera has to wait for the end of the current exposure. The event pixel fires as soon as the light crosses its threshold.</p>
+    <div class="row"><button id="bLat" class="primary">Run 400 trials</button><span class="num note" id="latRead"></span></div>
+    <div class="fig" id="fH"><canvas id="cH"></canvas></div>
+    <div class="legend"><span><i class="dot" style="background:var(--mute)"></i>frame camera delay</span><span><i class="dot" style="background:var(--on)"></i>event camera delay</span></div>
+  </div>
+  <div class="card ctl">
+    <h2>Scene and cameras</h2>
+    <div id="params"></div>
+    <div class="seg" id="presetsR"></div>
+    <p class="note">Presets: <i>Blur</i> uses a long exposure. <i>Wagon wheel</i> sets the spoke frequency equal to the frame rate.</p>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Blur.</b> Set exposure to 100 % and speed up the wheel. Which camera still shows a sharp spoke?</li>
+    <li><b>Wagon wheel.</b> Choose the <i>Wagon wheel</i> preset. What does the frame camera show? Change the speed by ±10 rpm. Why does the wheel seem to turn backwards?<q>Spoke frequency = spokes × rpm / 60.</q></li>
+    <li><b>Frame rate is not the fix.</b> Raise the frame rate to 240 fps. Does the wagon-wheel effect go away for all speeds?</li>
+    <li><b>Latency.</b> Run the experiment at 30 fps and at 120 fps. Read the median delays. Which number matters for a robot catching a ball?</li>
+    <li><b>Nothing happening.</b> Set the speed to 0. Compare the data rates of the two cameras.</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p>A frame camera integrates light during its exposure time and reads out the whole image at a fixed rate. Anything that moves during the exposure is smeared (motion blur). Anything that repeats close to the frame rate can look frozen or reversed (aliasing). A change is only visible after the current frame ends, so the delay ranges from 0 to one frame period plus the exposure.</p>
+    <p>An event pixel compares the light with its stored level all the time. It reports a change when the change happens, with a delay set by the pixel circuit (here 0.1 ms, which is typical in good light) instead of by a frame clock.</p>
+    <p class="formula">mean frame delay ≈ exposure/2 + period/2 + readout</p>
+    <details><summary>Model limits</summary><p class="note">The event camera is simulated with 4 kHz internal steps, so timing finer than 0.25 ms is interpolated. Real pixel latency grows in low light, and real frame cameras may use rolling shutters.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('race');EL.footer();
+const W=160,H=160,N=W*H,R=70,SIM=4000;
+const P={rpm:120,spokes:3,fps:30,exp:0.5,speed:0.1,win:5,lat:0.1};
+const defs=[
+ {k:'rpm',label:'Wheel speed',min:0,max:3000,step:1,fmt:v=>v.toFixed(0)+' rpm'},
+ {k:'spokes',label:'Spokes',min:1,max:8,step:1,fmt:v=>v.toFixed(0)},
+ {k:'fps',label:'Frame rate',min:5,max:240,step:1,fmt:v=>v.toFixed(0)+' fps'},
+ {k:'exp',label:'Exposure (share of frame period)',min:0.02,max:1,step:0.01,fmt:v=>(v*100).toFixed(0)+' %'},
+ {k:'speed',label:'Playback speed',min:0.001,max:1,step:0.001,log:true,fmt:v=>v>=0.1?v.toFixed(2)+'×':v.toFixed(3)+'×'},
+ {k:'win',label:'Event window',min:0.5,max:50,step:0.5,log:true,fmt:v=>v.toFixed(1)+' ms'},
+ {k:'lat',label:'Event pixel latency',min:0.01,max:5,step:0.01,log:true,fmt:v=>v.toFixed(2)+' ms'}
+];
+const F=EL.fields(EL.$('#params'),defs,P,()=>{});
+EL.seg(EL.$('#presetsR'),[['blur','Blur'],['wagon','Wagon wheel'],['slow','Slow & sharp']],'',v=>{
+ if(v==='blur')Object.assign(P,{rpm:900,spokes:3,fps:30,exp:1,speed:0.05});
+ if(v==='wagon')Object.assign(P,{spokes:6,fps:30,rpm:300,exp:0.05,speed:1});
+ if(v==='slow')Object.assign(P,{rpm:60,spokes:3,fps:30,exp:0.2,speed:0.25});F.update()});
+// polar coordinates per pixel
+const rr=new Float32Array(N),th=new Float32Array(N),bgT=new Float32Array(N);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,dx=x-W/2+0.5,dy=y-H/2+0.5;rr[i]=Math.hypot(dx,dy);th[i]=Math.atan2(dy,dx);bgT[i]=22+((x*13+y*7)%17)}
+let ang=0;// wheel angle (rad) as a function of sim time is integrated so rpm changes are smooth
+function intensity(i,a){const r=rr[i];if(r>R)return bgT[i];if(r<6)return 12;const k=P.spokes,s=((th[i]-a)%(2*Math.PI/k)+2*Math.PI/k)%(2*Math.PI/k);const d=Math.min(s,2*Math.PI/k-s)*r;
+ let v=d<4?225:55;if(r>R*0.75&&r<R*0.9&&Math.abs(((th[i]-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)<0.12)v=255;return v}
+const S=new EL.Sensor(W,H,{thrOn:0.2,thrOff:0.2,sigma:0.02,shot:0.02}),ev=new EL.Events(1<<17),L=new Float32Array(N);
+const xF=EL.$('#cF').getContext('2d'),xE=EL.$('#cE').getContext('2d'),iF=xF.createImageData(W,H),iE=xE.createImageData(W,H);
+let t=0,playing=true,nextFrame=0,simStepT=0;
+const angAt=tt=>ang+(tt-t)*P.rpm/60*2*Math.PI;
+function capture(tEnd){const ex=P.exp/P.fps,M=Math.max(1,Math.min(24,Math.round(ex*P.rpm/60*P.spokes*40)+1)),d=iF.data;const acc=new Float32Array(N);
+ for(let m=0;m<M;m++){const a=angAt(tEnd-ex+ex*(m+0.5)/M);for(let i=0;i<N;i++)acc[i]+=intensity(i,a)}
+ for(let i=0,o=0;i<N;i++,o+=4){const g=Math.min(255,acc[i]/M);d[o]=d[o+1]=d[o+2]=g;d[o+3]=255}xF.putImageData(iF,0,0)}
+for(let i=0;i<N;i++)L[i]=Math.log(intensity(i,0)+5);S.reset(L);
+EL.$('#bPlay').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play'};
+const pal={bg:[8,10,13],on:[77,155,255],off:[255,99,105],hot:[255,214,102]};
+let nFrames=0,frameT0=0,kT=0;
+EL.loop(dt=>{
+ if(playing){const adv=Math.min(dt*P.speed,40/SIM),tEnd=t+adv; // at most 40 sensor steps per screen frame
+  while(simStepT+1/SIM<=tEnd){const a=angAt(simStepT+1/SIM);for(let i=0;i<N;i++)L[i]=Math.log(intensity(i,a)+5);S.step(L,simStepT,simStepT+1/SIM,ev);simStepT+=1/SIM}
+  while(nextFrame<=tEnd){capture(nextFrame);nFrames++;nextFrame+=1/P.fps}
+  ang=angAt(tEnd);t=tEnd;ev.dropBefore(t-0.2)}
+ EL.renderEvents(ev,iE,W,t,P.win/1000,'pol',{pal});xE.putImageData(iE,0,0);
+ EL.$('#capF').textContent=`Frame camera · ${P.fps.toFixed(0)} fps · exposure ${(P.exp/P.fps*1000).toFixed(1)} ms`;
+ EL.$('#tRead').textContent=`t = ${t.toFixed(3)} s · spoke frequency ${(P.spokes*P.rpm/60).toFixed(1)} Hz`;
+ const now=performance.now();if(now-kT>400){kT=now;const a=ev.lb(t-0.05),rate=(ev.n-a)/0.05;
+  EL.$('#kpis').innerHTML=[[EL.fmtB(N*P.fps)+'/s','frame data (8-bit)'],[EL.fmtB(rate*4)+'/s','event data (≈4 B/event)'],[EL.fmtN(rate)+'/s','events'],[(1000/P.fps).toFixed(1)+' ms','frame period']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('')}
+});
+// latency experiment (analytic per trial; event pixel modelled with threshold crossing + pixel latency)
+function latency(){const r=EL.rng(Date.now()&0xffff),fp=1/P.fps,ex=P.exp*fp,readout=Math.min(0.002,fp*0.1),fr=[],evd=[];
+ const thr=0.2,rise=0.0002;// light rises over 0.2 ms; needs ln(step) crossing
+ for(let k=0;k<400;k++){const ton=r()*fp;// within a frame period; frame k exposes [k*fp-ex, k*fp]
+  // exposures are [k·fp − ex, k·fp]; the first exposure ending after ton contains (part of) the light
+  const end=Math.max(fp,Math.ceil(ton/fp)*fp);fr.push((end+readout-ton)*1000);
+  // light rises 20× (ln 20 ≈ 3) in 0.2 ms: the first threshold crossing happens after rise·θ/ln20, then the pixel circuit adds its latency
+  const jitter=(r()-0.5)*0.2*P.lat/1000;evd.push((rise*thr/Math.log(20)+P.lat/1000+jitter)*1000)}
+ const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+ const mx=Math.max(...fr)*1.05,bins=60,hf=new Array(bins).fill(0),he=new Array(bins).fill(0);
+ for(const v of fr)hf[Math.min(bins-1,Math.floor(v/mx*bins))]++;for(const v of evd)he[Math.min(bins-1,Math.floor(v/mx*bins))]++;
+ const pts=(h)=>h.map((c,i)=>[(i+0.5)/bins*mx,c]);
+ EL.plot(EL.$('#cH'),{xr:[0,mx],yr:[0,Math.max(...hf,...he)*1.1],xlab:'delay until first report (ms)',ylab:'trials',series:[{pts:pts(hf),color:EL.css('--mute'),bars:true},{pts:pts(he),color:EL.css('--on'),bars:true}],fmtx:v=>v.toFixed(v<1?2:0)});
+ EL.$('#latRead').textContent=`median: frame ${med(fr).toFixed(1)} ms · event ${med(evd).toFixed(2)} ms`;
+}
+EL.$('#bLat').onclick=latency;EL.onResize([EL.$('#fH')],()=>{if(EL.$('#latRead').textContent)latency()});
+}
+</script>
+</body>
+</html>

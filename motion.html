@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion from Events · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>#map{cursor:crosshair;touch-action:none}.score{font-size:28px;font-family:"IBM Plex Mono",monospace}</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Motion from Events</h1><p>The scene slides past at an unknown speed. Stacking 100 ms of events gives a blurry image. If you guess the motion correctly and shift every event back to the same moment, the blur collapses into a sharp picture. That idea, contrast maximisation, is one of the core methods of event-based vision.</p>
+  <div class="meta"><span class="chip">Advanced</span><span class="chip">25 min</span><span class="chip">Concept: contrast maximisation</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>How motion is hidden in the timestamps of events</li><li>What it means to warp events with a motion model</li><li>Why image sharpness (variance) can be used as an objective to optimise</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <div class="screens">
+      <figure class="scr"><canvas id="cRaw" width="96" height="96"></canvas><figcaption>Events stacked as they are</figcaption></figure>
+      <figure class="scr"><canvas id="cIWE" width="96" height="96"></canvas><figcaption id="capW">Events warped with your guess</figcaption></figure>
+    </div>
+    <div class="row" style="justify-content:space-between"><div><span class="note">Sharpness (variance of warped image)</span><div class="score" id="score">–</div></div><div class="row"><button id="bAuto" class="primary">Solve automatically</button><button id="bReveal">Reveal true motion</button><button id="bNew">New scene</button></div></div>
+    <h2 style="margin-top:6px">The sharpness landscape</h2>
+    <div class="screens"><figure class="scr"><canvas id="map" class="smooth" width="61" height="61"></canvas><figcaption>Tap to try a velocity · bright = sharp</figcaption></figure><div class="note" id="mapNote" style="align-self:center">Press <b>Map the landscape</b> to compute sharpness for every velocity in the range. The brightest spot is the motion that best explains the events.<br><br><button id="bMap">Map the landscape</button></div></div>
+  </div>
+  <div class="card ctl">
+    <h2>Your guess</h2>
+    <div id="params"></div>
+    <h2>Scene</h2>
+    <div id="pS"></div>
+    <p class="note" id="truth"></p>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Find it by hand.</b> Move the two velocity sliders until the warped image is as sharp as possible. Note the sharpness value.</li>
+    <li><b>Check.</b> Press <i>Reveal true motion</i>. How close were you?</li>
+    <li><b>Map it.</b> Press <i>Map the landscape</i>. Is there one clear peak? What would happen to a simple optimiser if there were several?</li>
+    <li><b>Window length.</b> Shorten the window to 10 ms. Is the peak wider or narrower? Why?<q>Fewer events and less displacement: the objective is flatter.</q></li>
+    <li><b>Noise.</b> Add noise. Does the method still find the motion?</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p>Each event (x, y, t, p) was caused by an edge that was at a slightly different place at time t. For a motion guess v = (v<sub>x</sub>, v<sub>y</sub>), move each event back to a reference time t<sub>ref</sub>:</p>
+    <p class="formula">x′ = x − v<sub>x</sub>(t − t<sub>ref</sub>), &nbsp; y′ = y − v<sub>y</sub>(t − t<sub>ref</sub>)</p>
+    <p>Accumulating the warped events gives the image of warped events (IWE). With the right v, events from the same edge land on the same pixels, so the image is sharp and its variance is high. Contrast maximisation searches for the v with the highest variance. The same idea extends to rotation, depth and full optical flow.</p>
+    <details><summary>Model limits</summary><p class="note">Only constant translation is modelled here. Real scenes need richer motion models, and the objective can have several peaks for repetitive textures.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('motion');EL.footer();
+const W=96,H=96,N=W*H,RANGE=200;
+const G={vx:0,vy:0},PS={win:100,noise:0};
+const truth={vx:0,vy:0};let ev=null,a0=0,b0=0,tref=0;
+const F=EL.fields(EL.$('#params'),[{k:'vx',label:'Horizontal velocity vₓ',min:-RANGE,max:RANGE,step:1,fmt:v=>v.toFixed(0)+' px/s'},{k:'vy',label:'Vertical velocity v_y',min:-RANGE,max:RANGE,step:1,fmt:v=>v.toFixed(0)+' px/s'}],G,()=>draw());
+EL.fields(EL.$('#pS'),[{k:'win',label:'Event window',min:5,max:150,step:1,fmt:v=>v.toFixed(0)+' ms'},{k:'noise',label:'Shot noise',min:0,max:40,step:0.5,fmt:v=>v.toFixed(1)+' Hz/px'}],PS,()=>{clearTimeout(rt);rt=setTimeout(makeScene,150)});
+let rt=0,seed=1;
+function makeScene(){
+ const r=EL.rng(seed*7919);if(!makeScene.keep){truth.vx=Math.round((r()*2-1)*150);truth.vy=Math.round((r()*2-1)*150)}makeScene.keep=false;
+ const blobs=[];for(let k=0;k<70;k++)blobs.push([r()*300,r()*300,2+r()*4,r()<0.5?220:15]);
+ const S=new EL.Sensor(W,H,{thrOn:0.2,thrOff:0.2,sigma:0.02,shot:PS.noise,seed:seed}),L=new Float32Array(N),fps=1000,T=PS.win/1000;ev=new EL.Events(1<<16);
+ for(let k=0;k<=T*fps;k++){const t=k/fps;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=70;const u=x-truth.vx*t+150,w=y-truth.vy*t+150;
+  for(const b of blobs){const dx=((u-b[0])%300+300)%300,dy=((w-b[1])%300+300)%300,ddx=Math.min(dx,300-dx),ddy=Math.min(dy,300-dy);if(ddx*ddx+ddy*ddy<b[2]*b[2]){v=b[3];break}}
+  L[y*W+x]=Math.log(v+5)}S.step(L,(k-1)/fps,t,ev)}
+ a0=0;b0=ev.n;tref=0;EL.$('#truth').textContent='';
+ const raw=EL.iwe(ev,W,H,a0,b0,0,0,tref);paint(EL.$('#cRaw'),raw.img);mapImg=null;EL.$('#map').getContext('2d').clearRect(0,0,61,61);draw();
+}
+let mapImg=null;
+function paint(c,img,mx){if(!mx){mx=0;for(const v of img)mx=Math.max(mx,v);mx=mx*0.6||1}const x=c.getContext('2d'),im=x.createImageData(W,H),d=im.data;for(let i=0,o=0;i<N;i++,o+=4){const k=Math.min(1,img[i]/mx),g=Math.round(255*Math.sqrt(k));d[o]=g*0.85;d[o+1]=g*0.9;d[o+2]=g;d[o+3]=255}x.putImageData(im,0,0)}
+let best0=1;
+function draw(){if(!ev)return;const r=EL.iwe(ev,W,H,a0,b0,G.vx,G.vy,tref);paint(EL.$('#cIWE'),r.img);const raw=EL.iwe(ev,W,H,a0,b0,0,0,tref).variance;
+ EL.$('#score').textContent=(r.variance/raw).toFixed(2)+'×';EL.$('#capW').textContent=`Warped with v = (${G.vx.toFixed(0)}, ${G.vy.toFixed(0)}) px/s`;
+ if(mapImg)drawMap()}
+function drawMap(){const c=EL.$('#map'),x=c.getContext('2d'),im=x.createImageData(61,61);let lo=Infinity,hi=-Infinity;for(const v of mapImg){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ for(let i=0;i<61*61;i++){const k=(mapImg[i]-lo)/(hi-lo||1),o=i*4;im.data[o]=255*Math.min(1,k*1.4);im.data[o+1]=255*Math.pow(k,1.6);im.data[o+2]=90*(1-k)+40;im.data[o+3]=255}
+ x.putImageData(im,0,0);const px=(G.vx+RANGE)/(2*RANGE)*60,py=(G.vy+RANGE)/(2*RANGE)*60;x.strokeStyle='#fff';x.lineWidth=0.8;x.beginPath();x.arc(px,py,2.2,0,7);x.stroke()}
+EL.$('#bMap').onclick=async()=>{EL.$('#bMap').disabled=true;EL.$('#bMap').textContent='Computing…';await new Promise(r=>setTimeout(r,20));
+ mapImg=new Float32Array(61*61);const img=new Float32Array(N);for(let j=0;j<61;j++){for(let i=0;i<61;i++){mapImg[j*61+i]=EL.iwe(ev,W,H,a0,b0,-RANGE+i*2*RANGE/60,-RANGE+j*2*RANGE/60,tref,img).variance}if(j%10===0)await new Promise(r=>setTimeout(r,0))}
+ drawMap();EL.$('#bMap').disabled=false;EL.$('#bMap').textContent='Map the landscape'};
+EL.$('#map').addEventListener('pointerdown',e=>{const r=e.target.getBoundingClientRect();G.vx=Math.round(-RANGE+(e.clientX-r.left)/r.width*2*RANGE);G.vy=Math.round(-RANGE+(e.clientY-r.top)/r.height*2*RANGE);F.update();draw()});
+EL.$('#bAuto').onclick=()=>{const b=EL.cmaxSolve(ev,W,H,a0,b0,tref,RANGE,21);G.vx=Math.round(b.vx);G.vy=Math.round(b.vy);F.update();draw();EL.toast(`Solver: v = (${G.vx}, ${G.vy}) px/s`)};
+EL.$('#bReveal').onclick=()=>{EL.$('#truth').textContent=`True motion: (${truth.vx}, ${truth.vy}) px/s. Your error: ${Math.hypot(G.vx-truth.vx,G.vy-truth.vy).toFixed(0)} px/s.`};
+EL.$('#bNew').onclick=()=>{seed++;G.vx=0;G.vy=0;F.update();makeScene()};
+makeScene();
+// keep true motion when only window/noise change
+const _orig=EL.$('#pS');_orig.addEventListener('input',()=>{makeScene.keep=true},true);
+}
+</script>
+</body>
+</html>

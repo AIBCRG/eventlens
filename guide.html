@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instructor guide · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>
+.doc{max-width:860px}
+.doc h2{font-size:26px;margin:34px 0 8px;font-weight:600}
+.doc h3{font-size:18px;margin:22px 0 6px}
+.doc p,.doc li{font-size:16px}
+.doc ol,.doc ul{padding-left:22px}
+.doc li{margin-bottom:6px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.toc a{font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);background:var(--card);flex:none}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.ansbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}
+.ansbox ol{margin:4px 0}
+@media print{.toc{display:none}}
+</style>
+</head>
+<body>
+<main class="wrap doc">
+<h1 style="font-size:clamp(30px,4vw,44px);line-height:1.05;margin:4px 0 8px">Instructor guide</h1>
+<p style="color:var(--mute)">For teachers, lab engineers and teaching assistants running EventLens Lab with students. Everything runs in the browser, so students only need a phone or laptop and the link (or the QR code).</p>
+<nav class="toc scroll" aria-label="Sections"><a href="#outcomes">Learning outcomes</a><a href="#plans">Lesson plans</a><a href="#setup">Setup</a><a href="#answers">Answers per module</a><a href="#misconceptions">Misconceptions</a><a href="#assess">Assessment</a><a href="#extend">Extensions</a><a href="#cite">Reuse and citation</a></nav>
+
+<h2 id="outcomes">Learning outcomes</h2>
+<p>After the full suite, students should be able to:</p>
+<ol>
+ <li><b>Explain</b> how an event pixel converts brightness changes into ON/OFF events using a log response and a contrast threshold. <span class="note">(Pixel Lab, Live)</span></li>
+ <li><b>Compare</b> frame-based and event-based sensing in terms of temporal resolution, latency, motion blur, aliasing and data rate. <span class="note">(Frame vs Event)</span></li>
+ <li><b>Calculate</b> dynamic range in decibels and explain why log pixels handle high-contrast scenes. <span class="note">(HDR Room)</span></li>
+ <li><b>Identify</b> event-camera noise sources and <b>evaluate</b> filters using signal-kept and noise-removed metrics. <span class="note">(Noise &amp; Filters)</span></li>
+ <li><b>Choose</b> a suitable event representation for a learning task and justify it in terms of information and memory. <span class="note">(Representations)</span></li>
+ <li><b>Apply</b> contrast maximisation to estimate motion and interpret its objective landscape. <span class="note">(Motion)</span></li>
+ <li><b>Describe</b> how event cameras measure flicker and receive optical data, and what limits the bit rate. <span class="note">(Flicker &amp; Light Link)</span></li>
+ <li><b>Recognise</b> the limits of video-to-event simulation compared with a real sensor. <span class="note">(EventLens, all modules)</span></li>
+</ol>
+
+<h2 id="plans">Lesson plans</h2>
+<table>
+ <tr><th>Format</th><th>Audience</th><th>Plan</th></tr>
+ <tr><td><b>45 min</b><br>taster</td><td>Outreach, first-year students</td><td>5 min demo of Live Camera on the projector · 15 min Pixel Lab with worksheet 1 · 15 min Frame vs Event · 10 min EventLens on students' phones via QR code</td></tr>
+ <tr><td><b>90 min</b><br>lab session</td><td>Undergraduate sensors, optics or computer vision</td><td>10 min intro and Live demo · 20 min Pixel Lab · 15 min Frame vs Event · 15 min HDR Room · 20 min Noise &amp; Filters · 10 min quiz and discussion</td></tr>
+ <tr><td><b>3 × 60 min</b><br>mini-course</td><td>Graduate students, new lab members</td><td>Session 1: Pixel Lab, Live, Frame vs Event · Session 2: HDR, Noise, Representations · Session 3: Motion, Flicker, EventLens project (record a scene, export, analyse in Python), quiz</td></tr>
+</table>
+<p>A good rhythm for every module: <b>predict</b> (worksheet part 1, 2 min) → <b>explore</b> with the "Try this" list (8–15 min) → <b>explain</b> in pairs (worksheet part 3, 3–5 min) → one pair reports back.</p>
+
+<h2 id="setup">Setup</h2>
+<ul>
+ <li><b>Devices.</b> Any recent Chrome, Edge, Safari or Firefox. Phones work, and a laptop is more comfortable for the Advanced modules.</li>
+ <li><b>Camera.</b> Live Camera asks for camera permission. It only works when the page is opened directly (for example from GitHub Pages), not inside an embedded preview. A demo scene is available without a camera.</li>
+ <li><b>Offline use.</b> Download the repository and open <span class="num">index.html</span>. Everything except the web font works offline.</li>
+ <li><b>Projector.</b> Use the dark system theme for better contrast. The pages follow the device's light or dark setting.</li>
+ <li><b>Privacy.</b> No data leaves the device. Exports are saved locally only when a student presses Export.</li>
+</ul>
+
+<h2 id="answers">Answers per module</h2>
+<p>Numbers refer to the "Try this" list in each module. Values depend on settings, so the answers give the expected behaviour.</p>
+
+<h3>Pixel Lab</h3><div class="ansbox"><ol>
+ <li>ln 2 / 0.2 ≈ 3.47, so 3 ON events when the light doubles, and 3 OFF events when it halves again.</li>
+ <li>No change. ln(10·2I) − ln(10·I) = ln 2. The pixel responds to contrast, not absolute light (only the small log floor ε breaks this slightly).</li>
+ <li>No. The ramp is linear in I, so ln I rises quickly at first and then more slowly: the gaps grow over time. The gap is θ divided by the rate of change of ln I.</li>
+ <li>Events inside each burst disappear first, until only one per edge is left. Fast motion then produces fewer events than it should, so information is lost.</li>
+ <li>Only OFF: any curve that only decreases. Five ON events: a rise by a factor of about e<sup>5θ</sup> = e<sup>1.0</sup> ≈ 2.7 (with θ = 0.2), with no fall afterwards.</li>
+ <li>When I is close to ε, ln(I + ε) flattens, so the same relative change produces a smaller log change and fewer events. Real pixels also have dark current and a slower photoreceptor in low light.</li></ol></div>
+
+<h3>Live Camera</h3><div class="ansbox"><ol>
+ <li>The rate falls to the noise level. Data and power are only spent when something happens, which suits always-on, battery-powered sensing.</li>
+ <li>Faster motion gives a higher event rate and a longer trail within the display window.</li>
+ <li>Light on: mostly ON events. Light off: mostly OFF events, across the whole image.</li>
+ <li>The printed page, because it has more edges (contrast) that move across pixels.</li>
+ <li>Moving the camera moves every edge in the image, so all textured areas produce events (ego-motion).</li>
+ <li>Weak edges and fine texture disappear first. You lose detail but gain lower data rates and less noise.</li></ol></div>
+
+<h3>Frame vs Event</h3><div class="ansbox"><ol>
+ <li>The event camera. The frame camera smears the spoke over the whole exposure.</li>
+ <li>Spoke frequency 6 × 300 / 60 = 30 Hz equals the frame rate, so the wheel looks frozen. Slightly slower makes it appear to turn backwards, slightly faster makes it creep forwards.</li>
+ <li>No. Aliasing returns whenever the spoke frequency is near a multiple of the new frame rate.</li>
+ <li>At 30 fps the median frame delay is roughly 15–20 ms, while the event delay is about 0.1 ms. For catching a ball, latency matters more than image quality.</li>
+ <li>The frame camera's data rate is unchanged. The event camera drops to its noise floor.</li></ol></div>
+
+<h3>HDR Room</h3><div class="ansbox"><ol>
+ <li>The window clips to white (a large percentage of clipped pixels).</li>
+ <li>The room goes black (clipped black increases).</li>
+ <li>Yes. Both moving objects produce events, because each pixel compares relative changes.</li>
+ <li>About 4–5 decades (90 dB or more). An 8-bit exposure covers about 2.4 decades (48 dB).</li>
+ <li>The dark floor ε. When the room light is near ε, changes in ln(I + ε) become too small to cross the threshold.</li></ol></div>
+
+<h3>Noise &amp; Filters</h3><div class="ansbox"><ol>
+ <li>Hot pixels (bright fixed dots), shot noise (random sparkle), leak events (sparse ON-only sparkle).</li>
+ <li>The hot pixels disappear.</li>
+ <li>Signal kept drops sharply: a real edge needs a neighbour that fired within the window, and 0.2 ms is shorter than the time an edge takes to cross a pixel.</li>
+ <li>With the default scene, a window of around 5 ms keeps more than 90 % of the signal and removes more than 90 % of the noise. The exact value depends on the settings.</li>
+ <li>Noise removed falls, because random noise events start to find "neighbours" by chance. The filter must be retuned, which is why denoising is harder in low light.</li></ol></div>
+
+<h3>Representations</h3><div class="ansbox"><ol>
+ <li>The event frame, count image and binary frame smear first. The time surface fades older events and the voxel grid splits them into bins.</li>
+ <li>Yes in the time surface: the bright edge is the leading side. No in the event frame.</li>
+ <li>ON and OFF events at the same pixel cancel when summed.</li>
+ <li>Finer timing, at a memory cost that grows linearly with B.</li>
+ <li>A low-resolution binary or count image is cheapest. A two-channel time surface keeps more motion information for a modest cost. Any well-argued choice is acceptable.</li></ol></div>
+
+<h3>Motion from Events</h3><div class="ansbox"><ol>
+ <li>Students should reach at least 2× sharpness over the unwarped image.</li>
+ <li>Typical hand errors are 5–20 px/s. The solver usually lands within a few px/s.</li>
+ <li>Usually one main peak. With several peaks, a local optimiser can stop on the wrong one, so it needs a good starting guess or a coarse search first.</li>
+ <li>Wider and flatter: with fewer events and less displacement, wrong velocities blur the image less, so the objective discriminates less.</li>
+ <li>Yes, up to moderate noise. Heavy noise flattens the landscape.</li></ol></div>
+
+<h3>Flicker &amp; Light Link</h3><div class="ansbox"><ol>
+ <li>No. At 30 fps the LEDs seem steady or blink at random (aliasing).</li>
+ <li>The measured values are within about 1 % of the set values. Very high frequencies are limited by the refractory period and the simulation rate.</li>
+ <li>Errors appear when the bit period nears the refractory period, or when noise events outvote the true transition.</li>
+ <li>A weaker light change produces fewer events per transition, so noise matters more.</li>
+ <li>1000 / 15 ≈ 67× at 1 kbit/s, and more at higher rates.</li></ol></div>
+
+<h2 id="misconceptions">Common misconceptions</h2>
+<table>
+ <tr><th>Students often think…</th><th>Better picture</th><th>Module that helps</th></tr>
+ <tr><td>An event camera is a very fast frame camera.</td><td>There are no frames. Each pixel reports changes on its own, whenever they happen.</td><td>Live, Frame vs Event</td></tr>
+ <tr><td>Events measure brightness.</td><td>Events measure changes in log brightness. Absolute brightness is not reported.</td><td>Pixel Lab</td></tr>
+ <tr><td>More events always mean better data.</td><td>Many events can be noise, flicker or ego-motion. Filtering and thresholds matter.</td><td>Noise, Live</td></tr>
+ <tr><td>A still scene is invisible, so event cameras are useless when things stop.</td><td>That is a design choice: no change, no data. Systems combine events with frames or move the sensor when needed.</td><td>Live</td></tr>
+ <tr><td>Simulated events from video are the same as real events.</td><td>Simulation inherits the video's frame rate, dynamic range and blur, so timing is interpolated.</td><td>EventLens</td></tr>
+</table>
+
+<h2 id="assess">Assessment</h2>
+<p>Use the <a href="quiz.html">self-check quiz</a> (15 questions) as an exit ticket. For a graded lab report, this rubric works well:</p>
+<table>
+ <tr><th>Criterion</th><th class="num">Points</th><th>Full marks when…</th></tr>
+ <tr><td>Predictions recorded before exploring</td><td class="num">2</td><td>Every prediction is written down with a reason, right or wrong.</td></tr>
+ <tr><td>Measurements</td><td class="num">4</td><td>Tables are complete, with units and settings noted.</td></tr>
+ <tr><td>Explanation</td><td class="num">4</td><td>Uses log response, threshold, temporal resolution or dynamic range correctly.</td></tr>
+ <tr><td>Critical reflection</td><td class="num">2</td><td>Names at least one limit of the simulation and how it could affect the results.</td></tr>
+</table>
+
+<h2 id="extend">Extensions</h2>
+<ul>
+ <li><b>Real sensor comparison.</b> If you have a real event camera (for example a Prophesee EVK4), record the same scene with it and with a phone, convert the phone clip in EventLens, and compare event rates and appearance.</li>
+ <li><b>Python analysis.</b> Exports open with NumPy (<span class="num">numpy.load</span>) and in Python event-vision libraries such as EventCV or Tonic. Students can rebuild a module's figure in a notebook.</li>
+ <li><b>Build a module.</b> Advanced students can write their own module with <span class="num">el-core.js</span>. The repository's docs describe the API and the test suite.</li>
+ <li><b>Benchmark a filter.</b> The labelled export from Noise &amp; Filters is a ready-made test set for denoising methods.</li>
+</ul>
+
+<h2 id="cite">Reuse and citation</h2>
+<p>EventLens Lab is open source under the MIT licence: you may use, adapt and redistribute it, including the worksheets, with attribution. If you use it in teaching or research, please cite the software using the <span class="num">CITATION.cff</span> file in the <a href="https://github.com/AIBCRG/eventlens">repository</a>.</p>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>{EL.header('guide');EL.footer();}</script>
+</body>
+</html>

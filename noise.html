@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noise &amp; Filters · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>#fT{min-height:230px}.chk{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--on)}</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Noise &amp; Filters</h1><p>Real event cameras fire even when nothing moves. Because this scene is simulated, every event carries a label telling us whether it is real signal or noise. You can therefore measure exactly what each filter removes and what it wrongly throws away.</p>
+  <div class="meta"><span class="chip">Intermediate</span><span class="chip">20 min</span><span class="chip">Concept: real sensors are noisy</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>The main noise sources: shot noise, hot pixels and leak events</li><li>How refractory, background-activity and hot-pixel filters work</li><li>The trade-off between removing noise and keeping signal</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <div class="screens three">
+      <figure class="scr"><canvas id="c0"></canvas><figcaption>Raw stream</figcaption></figure>
+      <figure class="scr"><canvas id="c1"></canvas><figcaption>Truth: signal / noise</figcaption></figure>
+      <figure class="scr"><canvas id="c2"></canvas><figcaption>After filters</figcaption></figure>
+    </div>
+    <div class="legend"><span><i class="dot" style="background:var(--on)"></i>ON</span><span><i class="dot" style="background:var(--off)"></i>OFF</span><span>Truth view: <i class="dot" style="background:#9aa3af"></i>signal <i class="dot" style="background:#ffb000"></i>noise</span></div>
+    <div class="kpis" id="kpis"></div>
+    <h2 style="margin-top:4px">Trade-off: sweep the background-activity time window</h2>
+    <div class="fig" id="fT"><canvas id="cT"></canvas></div>
+    <p class="note">Each dot is one setting of the filter window. Up means more signal kept, right means more noise removed. The ringed dot is your current setting. The best filters sit in the top-right corner.</p>
+  </div>
+  <div class="card ctl">
+    <h2>Noise sources</h2>
+    <div id="pN"></div>
+    <h2>Filters</h2>
+    <label class="chk"><input type="checkbox" id="uR"> Refractory filter</label>
+    <div id="pR"></div>
+    <label class="chk"><input type="checkbox" id="uB" checked> Background-activity filter</label>
+    <div id="pB"></div>
+    <label class="chk"><input type="checkbox" id="uH" checked> Hot-pixel filter</label>
+    <div id="pH"></div>
+    <button id="bExp">Export labelled events (.npz)</button>
+    <p class="note">The export includes a <span class="num">label</span> array (1 signal, 2 shot noise, 3 hot pixel, 4 leak), so you can use it to test your own denoising methods.</p>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Spot the noise.</b> Look at the raw view. Which of the three noise types can you recognise by eye?</li>
+    <li><b>One filter at a time.</b> Turn all filters off, then switch on only the hot-pixel filter. Which noise type disappears?</li>
+    <li><b>Too strict.</b> Make the background-activity window very short (0.2 ms). What happens to signal kept? Why?<q>Hint: real edges need a neighbour that fired recently.</q></li>
+    <li><b>Read the trade-off curve.</b> Find the window that keeps at least 90 % of signal while removing the most noise.</li>
+    <li><b>Low light.</b> Raise shot noise to 10 Hz per pixel. Does the same filter setting still work?</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p><b>Shot noise</b> comes from random photon arrivals and dark current. It fires isolated events anywhere, more often in low light. <b>Hot pixels</b> are faulty pixels that fire constantly. <b>Leak events</b> come from the stored reference slowly drifting, which gives occasional ON events.</p>
+    <p><b>Refractory filter:</b> ignore a pixel for a short time after it fires. <b>Background-activity filter:</b> keep an event only if a neighbouring pixel fired within the last Δt, because real edges move across neighbours while noise is isolated. <b>Hot-pixel filter:</b> drop pixels that fire far more often than the average.</p>
+    <details><summary>Model limits</summary><p class="note">Real noise is correlated with temperature and illumination, and real hot pixels can be intermittent. The leak model here adds random ON events rather than simulating reference drift in the circuit.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('noise');EL.footer();
+const W=160,H=120,N=W*H,T=1;
+const PN={shot:1,hot:8,hotRate:200,leak:0.3},PR={tr:1},PB={dt:5,rad:1},PH={k:8};
+const reG=()=>{genNoise();applyF()},reF=()=>applyF();
+EL.fields(EL.$('#pN'),[
+ {k:'shot',label:'Shot noise',min:0,max:15,step:0.1,fmt:v=>v.toFixed(1)+' Hz/px'},
+ {k:'hot',label:'Hot pixels',min:0,max:40,step:1,fmt:v=>v.toFixed(0)},
+ {k:'hotRate',label:'Hot pixel rate',min:20,max:2000,step:10,log:true,fmt:v=>v.toFixed(0)+' Hz'},
+ {k:'leak',label:'Leak events',min:0,max:3,step:0.05,fmt:v=>v.toFixed(2)+' Hz/px'}],PN,()=>debounce(reG));
+EL.fields(EL.$('#pR'),[{k:'tr',label:'Dead time',min:0.1,max:50,step:0.1,log:true,fmt:v=>v.toFixed(1)+' ms'}],PR,()=>debounce(reF));
+EL.fields(EL.$('#pB'),[{k:'dt',label:'Support window Δt',min:0.1,max:100,step:0.1,log:true,fmt:v=>v.toFixed(1)+' ms'},{k:'rad',label:'Neighbourhood radius',min:1,max:3,step:1,fmt:v=>v.toFixed(0)+' px'}],PB,()=>debounce(reF));
+EL.fields(EL.$('#pH'),[{k:'k',label:'Hot threshold (× mean)',min:2,max:40,step:0.5,fmt:v=>v.toFixed(1)}],PH,()=>debounce(reF));
+['#uR','#uB','#uH'].forEach(s=>EL.$(s).onchange=reF);
+let dT=0;const debounce=f=>{clearTimeout(dT);dT=setTimeout(f,120)};
+// signal events: two moving bars and a ball, ideal sensor
+const sig=new EL.Events(1<<17);
+{const S=new EL.Sensor(W,H,{thrOn:0.2,thrOff:0.2,sigma:0.02,seed:5}),L=new Float32Array(N),fps=600;
+ for(let k=0;k<=T*fps;k++){const t=k/fps;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=40+((x>>3)+(y>>3))%2*12;const bx=20+120*t;if(Math.abs(x-bx)<5&&y>15&&y<60)v=200;
+  const by=110-90*t;if(Math.abs(y-by)<4&&x>90&&x<150)v=10;if(Math.hypot(x-40-30*Math.cos(t*6.28),y-90-15*Math.sin(t*6.28))<8)v=230;L[y*W+x]=Math.log(v+5)}S.step(L,(k-1)/fps,t,sig)}}
+let all=null,mask=null;
+function genNoise(){
+ const e=new EL.Events(sig.n+64);for(let i=0;i<sig.n;i++)e.push(sig.x[i],sig.y[i],sig.t[i],sig.p[i],1);
+ const r=EL.rng(77);const ns=EL.poisson(r,PN.shot*N*T);for(let s=0;s<ns;s++){const i=Math.floor(r()*N);e.push(i%W,(i/W)|0,r()*T,r()<.5?1:0,2)}
+ EL.addHotPixels(e,W,H,PN.hot,PN.hotRate,0,T,11);
+ const nl=EL.poisson(r,PN.leak*N*T);for(let s=0;s<nl;s++){const i=Math.floor(r()*N);e.push(i%W,(i/W)|0,r()*T,1,4)}
+ e.sort();all=e;
+}
+function maskFor(e,dtOverride){const ms=[];if(EL.$('#uR').checked)ms.push(EL.refractoryFilter(e,W,H,PR.tr/1000));if(EL.$('#uB').checked||dtOverride)ms.push(EL.baFilter(e,W,H,(dtOverride||PB.dt)/1000,PB.rad));if(EL.$('#uH').checked)ms.push(EL.hotPixelFilter(e,W,H,PH.k));return ms.length?EL.andMasks(...ms):new Uint8Array(e.n).fill(1)}
+let filt=null;
+function applyF(){mask=maskFor(all);filt=all.filter(mask);const s=EL.scoreMask(all,mask);
+ EL.$('#kpis').innerHTML=[[EL.fmtN(all.n),'raw events'],[(s.noise/all.n*100).toFixed(0)+' %','of raw events are noise'],[(s.signalKept*100).toFixed(1)+' %','signal kept'],[(s.noiseRemoved*100).toFixed(1)+' %','noise removed']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('');
+ sweep(s)}
+function sweep(cur){
+ const pts=[];for(const dt of[0.2,0.5,1,2,3,5,8,12,20,35,60,100]){const m=maskFor(all,dt),s=EL.scoreMask(all,m);pts.push([s.noiseRemoved*100,s.signalKept*100,dt])}
+ const g=EL.plot(EL.$('#cT'),{xr:[0,100],yr:[0,100],xlab:'noise removed (%)',ylab:'signal kept (%)',series:[{pts:pts.map(p=>[p[0],p[1]]),color:EL.css('--on'),dots:true,line:true,r:3.5}]});
+ if(!g)return;const {ctx,X,Y}=g;ctx.fillStyle=EL.css('--mute');ctx.font='11px "IBM Plex Mono",monospace';ctx.textAlign='left';
+ for(const p of pts)if([0.2,1,5,20,100].includes(p[2]))ctx.fillText(p[2]+' ms',X(p[0])+6,Y(p[1])+12);
+ ctx.strokeStyle=EL.css('--ink');ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(cur.noiseRemoved*100),Y(cur.signalKept*100),7,0,7);ctx.stroke();
+}
+const cs=[0,1,2].map(i=>{const c=EL.$('#c'+i);c.width=W;c.height=H;const x=c.getContext('2d');return{c,x,img:x.createImageData(W,H)}});
+const pal={bg:[8,10,13],on:[77,155,255],off:[255,99,105],hot:[255,214,102]},pSig={bg:[8,10,13],on:[154,163,175],off:[154,163,175]},pNoi={bg:[8,10,13],on:[255,176,0],off:[255,176,0]};
+let t=0;
+EL.loop(dt=>{if(!all)return;t=(t+dt*0.25)%T;const w=0.03;
+ EL.renderEvents(all,cs[0].img,W,t,w,'pol',{pal});cs[0].x.putImageData(cs[0].img,0,0);
+ // truth: draw signal grey, then overlay noise amber
+ EL.renderEvents(all,cs[1].img,W,t,w,'pol',{pal:pSig,label:e=>all.l[e]===1});const tmp=new ImageData(W,H);EL.renderEvents(all,tmp,W,t,w,'pol',{pal:pNoi,label:e=>all.l[e]!==1});
+ const a=cs[1].img.data,b=tmp.data;for(let o=0;o<a.length;o+=4)if(b[o]!==8||b[o+1]!==10){a[o]=b[o];a[o+1]=b[o+1];a[o+2]=b[o+2]}cs[1].x.putImageData(cs[1].img,0,0);
+ EL.renderEvents(filt,cs[2].img,W,t,w,'pol',{pal});cs[2].x.putImageData(cs[2].img,0,0)});
+EL.$('#bExp').onclick=()=>EL.save('noise_labelled_'+W+'x'+H+'.npz',new Blob([EL.toNPZ(all,true)],{type:'application/zip'}));
+EL.onResize([EL.$('#fT')],()=>all&&applyF());EL.onTheme(()=>all&&applyF());
+genNoise();applyF();
+}
+</script>
+</body>
+</html>

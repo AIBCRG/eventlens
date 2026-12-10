@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Camera · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>
+.start{display:grid;place-items:center;text-align:center;gap:12px;min-height:280px;border:1px dashed var(--line);border-radius:10px;padding:24px}
+.start p{margin:0;color:var(--mute);max-width:46ch}
+#fR{min-height:150px}
+.mirror canvas.cam{transform:scaleX(-1)}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Live Camera</h1><p>Your own camera becomes an event camera. Each new frame is pushed through the pixel model in real time, so only what changes shows up. Hold still and the picture disappears. Move and it comes back.</p>
+  <div class="meta"><span class="chip">Intro</span><span class="chip">10 min</span><span class="chip">Concept: change, not frames</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>An event camera reports change, not images</li><li>Event rate depends on motion, texture and light, not on a frame rate</li><li>Why a still camera in a still scene produces almost no data</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <div id="start" class="start">
+      <div><h2 style="margin:0 0 6px;font-size:22px">Turn on the camera</h2><p>The video stays on your device. Nothing is recorded or uploaded unless you press Export.</p></div>
+      <div class="row" style="justify-content:center"><button class="primary" id="bCam">Use camera</button><button id="bDemo">Use demo scene</button></div>
+      <p class="note" id="camMsg"></p>
+    </div>
+    <div id="live" class="hidden">
+      <div class="row" style="justify-content:space-between">
+        <div class="seg" id="view"></div>
+        <select id="mode" aria-label="Event display"><option value="pol">Polarity</option><option value="ts">Time surface</option><option value="cnt">Event count</option><option value="ovl">Overlay on frame</option></select>
+      </div>
+      <div class="screens" id="screens" style="margin-top:8px">
+        <figure class="scr" id="wCam"><canvas id="cCam" class="cam"></canvas><figcaption>Frame camera</figcaption></figure>
+        <figure class="scr" id="wEv"><canvas id="cEv" class="cam"></canvas><figcaption>Event camera (simulated)</figcaption></figure>
+      </div>
+      <div class="legend" style="margin-top:8px"><span><i class="dot" style="background:var(--on)"></i>ON events/s</span><span><i class="dot" style="background:var(--off)"></i>OFF events/s</span><span>· last 10 s</span></div>
+      <div class="fig" id="fR"><canvas id="cR"></canvas></div>
+    </div>
+  </div>
+  <div class="card ctl">
+    <h2>Sensor</h2>
+    <div class="seg" id="presets"></div>
+    <div id="params"></div>
+    <div class="field"><span>Resolution</span><span></span><select id="res"><option value="160">160 px wide (fast)</option><option value="240" selected>240 px wide</option><option value="320">320 px wide</option></select></div>
+    <div class="row"><button id="bPause" disabled>Pause</button><button id="bFlip" disabled>Switch camera</button><button id="bMirror" aria-pressed="true">Mirror</button></div>
+    <div class="kpis" id="kpis"></div>
+    <button id="bExport" disabled>Export last 3 s (.npz)</button>
+    <p class="note">The camera delivers about 30 frames per second, so event timing here is interpolated between frames. A real sensor timestamps each event to the microsecond.</p>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Freeze.</b> Put the camera on the table and stay still. What happens to the event rate? Why is that useful for battery-powered devices?</li>
+    <li><b>Slow vs fast.</b> Wave your hand slowly, then quickly. How do the event rate and the width of the trail change?</li>
+    <li><b>Light switch.</b> Turn a lamp on or off. Which polarity floods the image each time?</li>
+    <li><b>Texture.</b> Move a plain sheet of paper, then a printed page. Which makes more events, and why?</li>
+    <li><b>Move the camera.</b> Pan across the room. Why does everything suddenly produce events?</li>
+    <li><b>Threshold.</b> Raise the threshold until only strong edges remain. What is lost?</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p>Each camera frame is converted to log brightness per pixel. Between two frames the change is spread out in time, and every pixel that crosses its threshold fires ON or OFF events at the interpolated moment. Static pixels stay silent, so the data rate follows the amount of motion in the scene.</p>
+    <p>The event rate chart is the key idea: a frame camera sends the same amount of data every second, while an event camera sends data only when something happens.</p>
+    <details><summary>Model limits</summary><p class="note">Webcams apply auto-exposure and compression, which create extra events. Lock exposure if your device allows it. Timing is limited by the camera's frame rate, and the dynamic range is the webcam's, not an event sensor's.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('live');EL.footer();
+const P={...EL.PRESETS[0].p,thrOn:0.22,thrOff:0.22,shot:0.1,win:30};
+const defs=[
+ {k:'thrOn',label:'ON threshold',min:0.05,max:0.8,step:0.01,fmt:v=>v.toFixed(2)},
+ {k:'thrOff',label:'OFF threshold',min:0.05,max:0.8,step:0.01,fmt:v=>v.toFixed(2)},
+ {k:'shot',label:'Shot noise',min:0,max:5,step:0.05,fmt:v=>v.toFixed(2)+' Hz/px'},
+ {k:'win',label:'Display window',min:5,max:300,step:1,log:true,fmt:v=>v.toFixed(0)+' ms'}
+];
+let S=null,ev=new EL.Events(1<<18),W=240,H=180,video=null,stream=null,facing='user',paused=false,demo=false,tPrev=0,dirtySensor=true;
+const F=EL.fields(EL.$('#params'),defs,P,k=>{if(k!=='win')dirtySensor=true});
+EL.seg(EL.$('#presets'),EL.PRESETS.map(p=>[p.id,p.name]),'evk4',id=>{const p=EL.PRESETS.find(x=>x.id===id).p;Object.assign(P,p);F.update();dirtySensor=true});
+let view='side';EL.seg(EL.$('#view'),[['side','Side by side'],['ev','Events only']],view,v=>{view=v;EL.$('#wCam').classList.toggle('hidden',v!=='side');EL.$('#screens').classList.toggle('one',v!=='side')});
+const cCam=EL.$('#cCam'),cEv=EL.$('#cEv'),xCam=cCam.getContext('2d',{willReadFrequently:true}),xEv=cEv.getContext('2d');
+let img,L,gray,lut=EL.lut8(5);
+function setup(){W=+EL.$('#res').value;const vw=video&&video.videoWidth?video.videoWidth:16,vh=video&&video.videoHeight?video.videoHeight:9;H=Math.max(2,Math.round(W*vh/vw/2)*2);
+ for(const c of[cCam,cEv]){c.width=W;c.height=H}img=xEv.createImageData(W,H);L=new Float32Array(W*H);gray=new Uint8Array(W*H);ev.clear();dirtySensor=true;rates.length=0}
+EL.$('#res').onchange=setup;
+EL.$('#bMirror').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);EL.$('#screens').classList.toggle('mirror',on)};
+EL.$('#screens').classList.add('mirror');
+async function startCam(){
+ const msg=EL.$('#camMsg');msg.textContent='';
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='This browser does not give pages camera access. Try Chrome, Safari or Firefox, or use the demo scene.';return}
+ try{if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:false})}
+ catch(e){msg.textContent=(e&&e.name==='NotAllowedError')?'Camera permission was refused. Allow it in the browser settings, or use the demo scene.':'Could not open a camera ('+((e&&e.name)||'error')+'). If this page is embedded in another site, open it directly. You can also use the demo scene.';return}
+ video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=stream;await video.play();demo=false;begin();
+}
+function begin(){EL.$('#start').classList.add('hidden');EL.$('#live').classList.remove('hidden');['#bPause','#bExport'].forEach(s=>EL.$(s).disabled=false);EL.$('#bFlip').disabled=demo;setup();tPrev=performance.now()/1000}
+EL.$('#bCam').onclick=startCam;
+EL.$('#bDemo').onclick=()=>{demo=true;video=null;begin()};
+EL.$('#bFlip').onclick=()=>{facing=facing==='user'?'environment':'user';EL.$('#screens').classList.toggle('mirror',facing==='user');EL.$('#bMirror').setAttribute('aria-pressed',facing==='user');startCam()};
+EL.$('#bPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+// synthetic scene when no camera
+function demoFrame(t){const d=xCam.createImageData(W,H),a=d.data;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=x/W,v=y/H;let g=60+40*((Math.floor(u*8)+Math.floor(v*6))%2);
+ const hx=0.5+0.3*Math.sin(t*1.7),hy=0.5+0.2*Math.sin(t*2.3);if(Math.hypot(u-hx,(v-hy)*H/W)<0.08)g=230;if(Math.abs(u-0.15-0.05*Math.sin(t*6))<0.02&&v>0.2&&v<0.8)g=20;
+ const o=(y*W+x)*4;a[o]=a[o+1]=a[o+2]=g;a[o+3]=255}xCam.putImageData(d,0,0)}
+const rates=[];let tStart=performance.now()/1000;
+EL.loop(()=>{
+ if(EL.$('#live').classList.contains('hidden')||paused)return;
+ const now=performance.now()/1000;if(now-tPrev<1/60)return;
+ if(dirtySensor){S=new EL.Sensor(W,H,{thrOn:P.thrOn,thrOff:P.thrOff,sigma:P.sigma||0.02,refr:P.refr||0,shot:P.shot,leak:P.leak||0});dirtySensor=false}
+ if(demo)demoFrame(now-tStart);else if(video&&video.readyState>=2)xCam.drawImage(video,0,0,W,H);else return;
+ const data=xCam.getImageData(0,0,W,H).data;EL.grayLog(data,L,lut);for(let i=0,j=0;j<gray.length;i+=4,j++)gray[j]=(data[i]*77+data[i+1]*150+data[i+2]*29)>>8;
+ const n0=ev.n;S.step(L,tPrev,now,ev);let on=0;for(let i=n0;i<ev.n;i++)on+=ev.p[i];
+ rates.push([now,on/(now-tPrev),(ev.n-n0-on)/(now-tPrev)]);while(rates.length&&rates[0][0]<now-10)rates.shift();
+ tPrev=now;ev.dropBefore(now-3.2);
+ const mode=EL.$('#mode').value;EL.renderEvents(ev,img,W,now,P.win/1000,mode==='ovl'?'pol':mode,{gray:mode==='ovl'?gray:null});xEv.putImageData(img,0,0);
+ drawRates(now);
+});
+let kT=0;
+function drawRates(now){
+ const on=EL.css('--on'),off=EL.css('--off');let mx=1;for(const r of rates)mx=Math.max(mx,r[1],r[2]);
+ EL.plot(EL.$('#cR'),{xr:[-10,0],yr:[0,mx*1.1],xlab:'seconds ago',series:[{pts:rates.map(r=>[r[0]-now,r[2]]),color:off},{pts:rates.map(r=>[r[0]-now,r[1]]),color:on}],fmty:v=>EL.fmtK(v)});
+ if(now-kT>0.5&&rates.length){kT=now;const last=rates.slice(-15),m=last.reduce((s,r)=>s+r[1]+r[2],0)/last.length,fb=W*H*30;
+  const a=ev.lb(now-1);const act=new Uint8Array(W*H);for(let i=a;i<ev.n;i++)act[ev.y[i]*W+ev.x[i]]=1;let na=0;for(const v of act)na+=v;
+  EL.$('#kpis').innerHTML=[[EL.fmtN(m)+'/s','events now'],[(na/(W*H)*100).toFixed(0)+' %','pixels active (1 s)'],[EL.fmtB(m*4)+'/s','event data (≈4 B/event)'],[EL.fmtB(fb)+'/s','30 fps grey frames']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('')}
+}
+EL.$('#bExport').onclick=()=>{const now=tPrev,a=ev.lb(now-3),o=new EL.Events(Math.max(16,ev.n-a));for(let i=a;i<ev.n;i++)o.push(ev.x[i],ev.y[i],ev.t[i]-(now-3),ev.p[i],ev.l[i]);
+ EL.save(`live_${W}x${H}_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.zip`,new Blob([EL.zip([{name:'events.npz',data:EL.toNPZ(o)},{name:'info.json',data:new TextEncoder().encode(JSON.stringify({width:W,height:H,duration_s:3,sensor:P,generator:'EventLens Lab Live v'+EL.VERSION,note:'synthetic events from webcam frames'},null,2))}])],{type:'application/zip'}))};
+}
+</script>
+</body>
+</html>

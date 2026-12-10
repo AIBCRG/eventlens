@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HDR Room · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>#fHist{min-height:210px}</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>HDR Room</h1><p>A dark lab with a sunlit window. Someone moves in the shadowy corner while a ball flies past outside. A frame camera must pick one exposure for both. An event pixel works on log brightness, so it can see both at the same time.</p>
+  <div class="meta"><span class="chip">Intermediate</span><span class="chip">15 min</span><span class="chip">Concept: dynamic range</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>What dynamic range is, and how it is measured in decibels</li><li>Why one exposure cannot cover a high-contrast scene</li><li>How a logarithmic pixel handles very dark and very bright areas together</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <div class="screens three">
+      <figure class="scr"><canvas id="cR" width="192" height="120"></canvas><figcaption>Scene radiance (log colour)</figcaption></figure>
+      <figure class="scr"><canvas id="cF" width="192" height="120"></canvas><figcaption>Frame camera, 8-bit</figcaption></figure>
+      <figure class="scr"><canvas id="cE" width="192" height="120"></canvas><figcaption>Event camera</figcaption></figure>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <h2 style="margin-top:4px">Where the light is, and what each camera can capture</h2>
+    <div class="fig" id="fHist"><canvas id="cHist"></canvas></div>
+    <div class="legend"><span><i class="dot" style="background:var(--mute)"></i>pixels at each brightness</span><span><i class="dot" style="background:color-mix(in srgb,var(--warn) 35%,transparent)"></i>frame camera range at this exposure</span><span><i class="dot" style="background:color-mix(in srgb,var(--on) 25%,transparent)"></i>event pixel range</span></div>
+  </div>
+  <div class="card ctl">
+    <h2>Scene and cameras</h2>
+    <div id="params"></div>
+    <div class="row"><button id="bAuto">Auto-expose frame camera</button></div>
+    <p class="note">Brightness is in arbitrary linear units. 20·log₁₀(max/min) gives dynamic range in dB.</p>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Expose for the room.</b> Slide the frame exposure until the person in the corner is visible. What happens to the window?</li>
+    <li><b>Expose for the window.</b> Now make the ball outside visible. What happens to the room?</li>
+    <li><b>Event camera.</b> Without changing anything, look at the event view. Can you see both moving objects?</li>
+    <li><b>Read the histogram.</b> How many decades of brightness does the scene span? How many does the frame camera's band cover?</li>
+    <li><b>Darker still.</b> Turn the room light down until the event camera also loses the person. Which setting decides that limit?</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p>A frame pixel collects light linearly and stores it with 8 bits: values above full scale clip to white, and values below one step become black. One exposure covers about 255:1, which is 48 dB.</p>
+    <p>An event pixel reacts to changes of ln(I + ε). Multiplying the light by 10 only adds 2.3 to the log signal, so the same contrast threshold works in shade and in sunlight. Its range is limited by the dark floor ε (dark current and noise) at the bottom and saturation at the top.</p>
+    <p class="formula">DR(dB) = 20·log₁₀(I<sub>max</sub> / I<sub>min</sub>)</p>
+    <details><summary>Model limits</summary><p class="note">Real frame sensors use 10–14 bits and HDR modes. Real event pixels get slower and noisier in the dark. The radiance values are illustrative, not photometric.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('hdr');EL.footer();
+const W=192,H=120,N=W*H;
+const P={exp:0.05,sun:2000,room:1,objC:60,eps:0.05,thr:0.2};
+const defs=[
+ {k:'exp',label:'Frame camera exposure',min:0.0001,max:2,step:1,log:true,fmt:v=>'×'+(v<0.01?v.toExponential(1):v.toPrecision(2))},
+ {k:'sun',label:'Window brightness',min:10,max:100000,step:1,log:true,fmt:v=>EL.fmtN(v)},
+ {k:'room',label:'Room light',min:0.01,max:20,step:1,log:true,fmt:v=>v.toPrecision(2)},
+ {k:'objC',label:'Object contrast',min:10,max:300,step:1,fmt:v=>'+'+v.toFixed(0)+' %'},
+ {k:'eps',label:'Event pixel dark floor ε',min:0.001,max:5,step:1,log:true,fmt:v=>v.toPrecision(2)},
+ {k:'thr',label:'Event threshold',min:0.05,max:0.6,step:0.01,fmt:v=>v.toFixed(2)}
+];
+let dirty=true;const F=EL.fields(EL.$('#params'),defs,P,k=>{if(k==='thr')dirty=true});
+const rad=new Float32Array(N);
+function scene(t){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;let v;
+  const win=x>110&&x<178&&y>14&&y<74;
+  if(win){v=P.sun*(0.6+0.4*(1-y/74));if(Math.hypot(x-160,y-26)<7)v=P.sun*6}           // sky with sun
+  else{v=P.room*(0.4+0.6*Math.exp(-((x-60)**2+(y-30)**2)/3000));if(y>95)v=P.room*0.35;if(x>105&&x<183&&y>9&&y<79&&!win)v=P.room*0.6} // room, floor, frame
+  // person in the dark corner
+  const px=40+30*Math.sin(t*1.8),py=72;if(!win&&((x-px)**2/40+(y-py)**2/300)<1)v*=1+P.objC/100;if(!win&&Math.hypot(x-px,y-50)<5)v*=1+P.objC/100;
+  // ball outside
+  const bx=115+((t*45)%60),by=50-12*Math.sin(t*2);if(win&&Math.hypot(x-bx,y-by)<5)v*=1/(1+P.objC/100);
+  rad[i]=v}
+}
+const S0=()=>new EL.Sensor(W,H,{thrOn:P.thr,thrOff:P.thr,sigma:0.02,shot:0.02});
+let S=S0(),ev=new EL.Events(1<<16),L=new Float32Array(N),t=0;
+const xR=EL.$('#cR').getContext('2d'),xF=EL.$('#cF').getContext('2d'),xE=EL.$('#cE').getContext('2d'),iR=xR.createImageData(W,H),iF=xF.createImageData(W,H),iE=xE.createImageData(W,H);
+function turbo(u){u=EL.clamp(u,0,1);const r=Math.round(255*EL.clamp(1.5-Math.abs(4*u-3),0,1)),g=Math.round(255*EL.clamp(1.5-Math.abs(4*u-2),0,1)),b=Math.round(255*EL.clamp(1.5-Math.abs(4*u-1),0,1));return[r,g,b]}
+const pal={bg:[8,10,13],on:[77,155,255],off:[255,99,105],hot:[255,214,102]};
+EL.$('#bAuto').onclick=()=>{const s=[...rad].sort((a,b)=>a-b);P.exp=0.9/s[Math.floor(s.length*0.5)]*0.18;F.update();drawHist()};
+let kT=0;
+EL.loop(dt=>{
+ if(dirty){S=S0();dirty=false}
+ const steps=4;for(let k=0;k<steps;k++){const t1=t+dt/steps;scene(t1);for(let i=0;i<N;i++)L[i]=Math.log(rad[i]+P.eps);S.step(L,t,t1,ev);t=t1}
+ ev.dropBefore(t-0.2);
+ let lo=Infinity,hi=0;for(let i=0;i<N;i++){if(rad[i]<lo)lo=rad[i];if(rad[i]>hi)hi=rad[i]}
+ const l0=Math.log10(lo),l1=Math.log10(hi),dR=iR.data,dF=iF.data;
+ for(let i=0,o=0;i<N;i++,o+=4){const c=turbo((Math.log10(rad[i])-l0)/(l1-l0||1));dR[o]=c[0];dR[o+1]=c[1];dR[o+2]=c[2];dR[o+3]=255;
+  const g=Math.round(255*Math.pow(EL.clamp(rad[i]*P.exp,0,1),1/2.2));dF[o]=dF[o+1]=dF[o+2]=g;dF[o+3]=255}
+ xR.putImageData(iR,0,0);xF.putImageData(iF,0,0);EL.renderEvents(ev,iE,W,t,0.06,'pol',{pal});xE.putImageData(iE,0,0);
+ const now=performance.now();if(now-kT>300){kT=now;let clipW=0,clipB=0;for(let i=0;i<N;i++){const v=rad[i]*P.exp;if(v>=1)clipW++;else if(v<1/255)clipB++}
+  EL.$('#kpis').innerHTML=[[(20*Math.log10(hi/lo)).toFixed(0)+' dB','scene dynamic range'],['48 dB','frame camera (8-bit, one exposure)'],[(20*Math.log10(hi/P.eps)).toFixed(0)+' dB','event pixel (model, up to max)'],[(clipW/N*100).toFixed(0)+' % / '+(clipB/N*100).toFixed(0)+' %','frame pixels clipped white / black']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('');drawHist()}
+});
+function drawHist(){
+ const bins=70,lo=-3,hi=6,h=new Array(bins).fill(0);for(let i=0;i<N;i++){const b=Math.floor((Math.log10(rad[i])-lo)/(hi-lo)*bins);if(b>=0&&b<bins)h[b]++}
+ const fmin=Math.log10(1/(255*P.exp)),fmax=Math.log10(1/P.exp),emin=Math.log10(P.eps),emax=hi;
+ const g=EL.plot(EL.$('#cHist'),{xr:[lo,hi],yr:[0,Math.max(...h)*1.15],xlab:'brightness (log₁₀, arbitrary units)',ylab:'pixels',
+  series:[{pts:h.map((c,i)=>[lo+(i+0.5)/bins*(hi-lo),c]),color:EL.css('--mute'),bars:true}],fmtx:v=>'10^'+v.toFixed(0),fmty:v=>EL.fmtK(v)});
+ if(!g)return;const {ctx,X,T,ph}=g;ctx.save();
+ ctx.fillStyle=EL.css('--on').replace('rgb','rgba').replace(')',',0.16)');ctx.fillRect(X(Math.max(lo,emin)),T,X(emax)-X(Math.max(lo,emin)),ph);
+ ctx.fillStyle=EL.css('--warn').replace('rgb','rgba').replace(')',',0.28)');ctx.fillRect(X(Math.max(lo,fmin)),T,Math.max(2,X(Math.min(hi,fmax))-X(Math.max(lo,fmin))),ph);ctx.restore();
+}
+EL.onResize([EL.$('#fHist')],drawHist);EL.onTheme(drawHist);
+}
+</script>
+</body>
+</html>

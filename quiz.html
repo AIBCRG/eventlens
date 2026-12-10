@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>
+.qz{max-width:760px;margin:0 auto}
+.q{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.q h2{font-size:20px;line-height:1.3;margin:4px 0 14px;font-weight:600}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts button{text-align:left;min-height:48px;padding:10px 14px;font-size:16px;line-height:1.35}
+.opts button.right{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.opts button.wrong{border-color:var(--off);box-shadow:inset 0 0 0 1px var(--off)}
+.why{margin-top:12px;font-size:15px;border-left:3px solid var(--on);padding-left:12px}
+.bar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--on)}
+.res{text-align:center;padding:30px 18px}.res b{font-size:48px;font-family:"IBM Plex Mono",monospace;display:block}
+</style>
+</head>
+<body>
+<main class="wrap qz">
+<h1 style="font-size:clamp(30px,4vw,44px);margin:4px 0 4px">Self-check quiz</h1>
+<p class="note">Fifteen questions covering all modules. You get an explanation after each answer. Nothing is stored or sent.</p>
+<div class="bar"><i id="prog" style="width:0"></i></div>
+<div id="box"></div>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('quiz');EL.footer();
+const Q=[
+ ['What does a single event from an event camera contain?',['A full image and a timestamp','Pixel position, timestamp and polarity','The absolute brightness of one pixel','A compressed video frame'],1,'An event is (x, y, t, p): where, when, and whether the pixel got brighter (ON) or darker (OFF).','pixel'],
+ ['Why do event pixels respond to relative change?',['They measure colour','They work on the logarithm of brightness','They use a fixed exposure time','They average over many frames'],1,'With a log response, multiplying the light by a factor always adds the same amount, so the same contrast gives the same events at any brightness.','pixel'],
+ ['With a contrast threshold θ = 0.2, roughly how many ON events does doubling the light produce?',['1','3','7','20'],1,'ln 2 ≈ 0.69, and 0.69 / 0.2 ≈ 3.5, so 3 events.','pixel'],
+ ['A camera is fixed on a tripod facing a completely still scene. What does an event camera output?',['A steady stream of frames','Almost nothing except noise','Only OFF events','Only ON events'],1,'No change means no events. Only noise events remain.','live'],
+ ['The wagon-wheel effect is an example of…',['Motion blur','Temporal aliasing','Shot noise','Lens distortion'],1,'Sampling a repeating motion near the frame rate makes it look frozen or reversed: temporal aliasing.','race'],
+ ['What mainly decides how long a frame camera takes to report a sudden flash?',['The size of the lens','The frame period and exposure time','The colour of the light','The number of pixels'],1,'The change is only read out at the end of the current frame, so the delay depends on the frame timing.','race'],
+ ['A scene has a brightness ratio of 10 000 : 1. What is its dynamic range?',['40 dB','60 dB','80 dB','100 dB'],2,'20 · log₁₀(10 000) = 20 · 4 = 80 dB.','hdr'],
+ ['Why can a single 8-bit exposure fail in a dark room with a sunny window?',['8 bits cover only about 48 dB in one exposure','8-bit cameras cannot see colour','The window is too small','The room is too large'],0,'256 levels give about 48 dB. The rest of the scene clips to black or white.','hdr'],
+ ['Which noise source creates a pixel that fires all the time?',['Shot noise','A hot pixel','Leak events','Motion blur'],1,'Hot pixels are defective pixels with a very high event rate. A hot-pixel filter removes them.','noise'],
+ ['How does a background-activity filter decide to keep an event?',['If its polarity is ON','If a neighbouring pixel fired recently','If it happened in the first second','If the pixel is in the centre of the image'],1,'Moving edges trigger neighbouring pixels close in time. Isolated noise events have no such support.','noise'],
+ ['Which representation keeps information about the order of events within the window?',['Binary frame','Signed event frame','Time surface','Total event count'],2,'A time surface stores how recently each pixel fired, so newer events are brighter: direction and order are visible.','repr'],
+ ['Why can a pixel appear empty in a signed event frame although it fired?',['The display is too dark','ON and OFF events cancelled out','The pixel is broken','The window was too long'],1,'Summing +1 for ON and −1 for OFF can give zero.','repr'],
+ ['In contrast maximisation, what does the correct motion guess do to the warped event image?',['Makes it blurrier','Makes it sharper (higher variance)','Removes all events','Inverts the polarity'],1,'Warping with the right motion stacks events from the same edge on the same pixels, so contrast is maximal.','motion'],
+ ['A 100 Hz LED is filmed at 30 fps. What will the video most likely show?',['A clean 100 Hz blink','A steady or randomly blinking light','Nothing at all','A rainbow pattern'],1,'30 fps cannot sample 100 Hz properly, so the LED aliases.','flicker'],
+ ['Which statement about video-to-event simulation is true?',['It reproduces true microsecond timing','It inherits the video\'s dynamic range and motion blur','It needs a real event camera','It removes all noise'],1,'Simulated events are only as good as the input frames: timing is interpolated, and clipping and blur are inherited.','eventlens']
+];
+let i=0,score=0,answered=false;
+const mods=Object.fromEntries(EL.MODULES.map(m=>[m.id,m]));
+function show(){
+ EL.$('#prog').style.width=(i/Q.length*100)+'%';
+ if(i>=Q.length){EL.$('#box').innerHTML=`<div class="q res"><span class="note">Your score</span><b>${score} / ${Q.length}</b><p>${score>=13?'Excellent. You have the key ideas.':score>=9?'Good. Revisit the modules where you missed questions.':'Worth another round with the modules, then try again.'}</p><button class="primary" id="again">Try again</button></div>`;EL.$('#again').onclick=()=>{i=0;score=0;show()};return}
+ const [q,opts0,ans0,why,mod]=Q[i];answered=false;
+ // shuffle answer order so the position of the correct answer is not predictable
+ const order=opts0.map((_,k)=>k);for(let k=order.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[order[k],order[j]]=[order[j],order[k]]}
+ const opts=order.map(k=>opts0[k]),ans=order.indexOf(ans0);
+ EL.$('#box').innerHTML=`<div class="q"><span class="note">Question ${i+1} of ${Q.length} · ${mods[mod].title}</span><h2>${q}</h2><div class="opts">${opts.map((o,k)=>`<button data-k="${k}">${EL.esc(o)}</button>`).join('')}</div><div id="fb"></div></div>`;
+ EL.$('.opts').onclick=e=>{const b=e.target.closest('button');if(!b||answered)return;answered=true;const k=+b.dataset.k;
+  EL.$$('.opts button').forEach(x=>{if(+x.dataset.k===ans)x.classList.add('right')});if(k!==ans)b.classList.add('wrong');else score++;
+  EL.$('#fb').innerHTML=`<p class="why"><b>${k===ans?'Correct.':'Not quite.'}</b> ${why} <a href="${mods[mod].file}">Open ${mods[mod].title}</a></p><button class="primary" id="next">${i+1<Q.length?'Next question':'See score'}</button>`;
+  EL.$('#next').onclick=()=>{i++;show()};EL.$('#next').focus()}
+}
+show();
+}
+</script>
+</body>
+</html>

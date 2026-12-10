@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worksheets · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+.sheet h2{font-size:22px;margin:0 0 2px}
+.sheet .who{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.sheet .who span{border-bottom:1px solid var(--line);padding-bottom:16px}
+.sheet h3{font-size:15px;margin:16px 0 6px;color:var(--on)}
+.sheet ol{margin:0;padding-left:20px}
+.sheet li{margin-bottom:10px}
+.ans{border-bottom:1px dashed var(--line);height:26px;margin:4px 0}
+.ans.tall{height:52px}
+table.rec{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}
+table.rec th,table.rec td{border:1px solid var(--line);padding:6px 8px;text-align:left;height:30px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.toc a{font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);background:var(--card)}
+@media print{.toc,.noprint{display:none!important}.sheet{break-after:page;border:none;padding:0}.wrap{max-width:none;padding:0}body{font-size:12pt}.sheet h3{color:#000}.ans{border-color:#999}}
+@media(max-width:600px){.sheet .who{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Worksheets</h1><p>One sheet per module. Each sheet starts with a prediction, then guided observations and a short explanation task. Print them all, or open a module's sheet and print that one.</p></div>
+  <div class="goals noprint"><b>How to use</b><ul><li>Students write predictions <i>before</i> opening the module</li><li>Work in pairs: one drives, one records</li><li>Answers and timing are in the instructor guide</li></ul><p style="margin:8px 0 0"><button id="bPrint" class="primary">Print worksheets</button></p></div>
+</section>
+<nav class="toc noprint" id="toc"></nav>
+<div id="sheets"></div>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('worksheets');EL.footer();
+const WS=[
+ {id:'pixel',predict:['A pixel sees the light double. With a contrast threshold of θ = 0.2, how many ON events do you expect? Show your working.','If the room were ten times brighter and the light again doubled, would the number of events change? Why?'],
+  observe:['Choose Step. Record the number of ON and OFF events.','Set Overall brightness to ×10. Record ON and OFF events again.','Choose Ramp. Are the gaps between events equal? Describe how they change over time.','Choose Flicker and increase the refractory period. At what value do events start to disappear?'],
+  table:['Setting','ON events','OFF events','Notes'],rows:['Step, θ = 0.2','Step, θ = 0.2, ×10 brightness','Step, θ = 0.4','Ramp'],
+  explain:['In one or two sentences, explain why an event pixel responds to relative change rather than absolute brightness.','Sketch a brightness curve that produces exactly five ON events and no OFF events.']},
+ {id:'live',predict:['You point the camera at a still scene and do not move. What will the event camera show?','Which will produce more events: moving a blank sheet of paper or a printed page? Why?'],
+  observe:['Hold still for 5 seconds. Record the event rate.','Wave your hand slowly, then quickly. Record both event rates.','Switch a lamp on and off. Which polarity floods the image each time?'],
+  table:['Action','Event rate (events/s)','Active pixels (%)','Notes'],rows:['Still','Slow hand','Fast hand','Camera panning'],
+  explain:['Explain why an event camera can save power and bandwidth compared with a frame camera.','Name one situation where an event camera would produce more data than a frame camera.']},
+ {id:'race',predict:['A wheel has 6 spokes and turns at 300 rpm. A camera records at 30 fps with a very short exposure. What will the video show?','Which camera reports a sudden flash sooner, and roughly by how much?'],
+  observe:['Choose the Blur preset. Describe both views.','Choose Wagon wheel. Describe the frame camera. Change the speed by ±10 rpm and describe again.','Run the latency experiment at 30 fps and at 120 fps. Record the medians.'],
+  table:['Frame rate','Median frame delay (ms)','Median event delay (ms)','Ratio'],rows:['30 fps','60 fps','120 fps','240 fps'],
+  explain:['Explain the wagon-wheel effect using the words "sampling" and "frequency".','Why does raising the frame rate not remove motion blur and aliasing for every speed?']},
+ {id:'hdr',predict:['A scene has a dark corner and a bright window that is 10 000 times brighter. Can one exposure of an 8-bit camera show both? Explain.'],
+  observe:['Find an exposure that shows the person in the corner. Record the clipped-white percentage.','Find an exposure that shows the ball outside. Record the clipped-black percentage.','Look at the event view. Can you see both moving objects?'],
+  table:['Exposure setting','Clipped white (%)','Clipped black (%)','Person visible? Ball visible?'],rows:['For the room','For the window','Auto-exposure',''],
+  explain:['Convert a brightness ratio of 10 000 : 1 into decibels.','Explain why a logarithmic pixel can respond in both the dark corner and the bright window.']},
+ {id:'noise',predict:['Name two causes of events when nothing in the scene moves.','A filter keeps an event only if a neighbouring pixel fired recently. Why should this remove noise but keep moving edges?'],
+  observe:['Turn all filters off. Then turn on only the hot-pixel filter. Which noise type disappears?','Set the background-activity window to 0.2 ms, 5 ms and 50 ms. Record signal kept and noise removed.','Raise shot noise to 10 Hz/px and repeat the 5 ms setting.'],
+  table:['Window Δt','Signal kept (%)','Noise removed (%)','Comment'],rows:['0.2 ms','5 ms','50 ms','5 ms, high noise'],
+  explain:['Describe the trade-off curve in your own words. Where would you set the filter for a safety-critical application, and why?']},
+ {id:'repr',predict:['A fast ball crosses the image. Which representation will keep its direction of motion: an event frame or a time surface?'],
+  observe:['Set the window to 5 ms, 30 ms and 200 ms. Describe how the ball looks in the event frame each time.','Change the number of voxel bins from 2 to 10. Record the memory size.'],
+  table:['Representation','Shape','Memory','Keeps timing? (yes / partly / no)'],rows:['Event frame','Count image','Time surface','Voxel grid (B = 5)'],
+  explain:['Why can pixels look empty in a signed event frame even when events occurred there?','Which representation would you choose for a small microcontroller, and why?']},
+ {id:'motion',predict:['If you stack 100 ms of events from a moving scene, what will the image look like?'],
+  observe:['Move the velocity sliders to make the image as sharp as possible. Record your guess and the sharpness.','Reveal the true motion and record your error.','Map the landscape. Sketch it and mark the peak.'],
+  table:['Attempt','vₓ (px/s)','v_y (px/s)','Sharpness'],rows:['By hand','Automatic solver','True motion',''],
+  explain:['Explain in your own words why the correct velocity gives the sharpest warped image.','What could go wrong if the landscape had several peaks?']},
+ {id:'flicker',predict:['A light flickers at 100 Hz. A camera records at 30 fps. What will the video show?','Why is it useful that an event pixel reacts to each change of the light?'],
+  observe:['Record the measured frequencies for the four LEDs and their errors.','Send your name at 1 kbit/s. Then raise the bit rate until errors appear. Record the rate.','Lower the LED on/off ratio. At what value do errors appear?'],
+  table:['Bit rate','LED ratio','Bit errors','Received text'],rows:['1 kbit/s','5 kbit/s','10 kbit/s',''],
+  explain:['Explain how Manchester coding lets the receiver read bits from event polarity.','Give one real application of event-camera light communication.']},
+ {id:'eventlens',predict:['You film a person walking past a still background. Which parts of the image will produce events?'],
+  observe:['Record or choose a 5–10 s clip. Note the mean event rate and the share of quiet pixels.','Change the contrast threshold from 0.2 to 0.5. Record the event count again.','Export the research bundle and open it in Python (optional).'],
+  table:['Clip / setting','Events','Mean rate','Quiet pixels (%)'],rows:['Threshold 0.2','Threshold 0.5','Low light preset',''],
+  explain:['List two differences between your converted clip and what a real event camera would record.']}
+];
+const mods=Object.fromEntries(EL.MODULES.map(m=>[m.id,m]));
+EL.$('#toc').innerHTML=WS.map(w=>`<a href="#ws-${w.id}">${mods[w.id].title}</a>`).join('');
+const lines=(n,tall)=>Array.from({length:n},()=>`<div class="ans${tall?' tall':''}"></div>`).join('');
+EL.$('#sheets').innerHTML=WS.map((w,i)=>{const m=mods[w.id];return `<section class="sheet" id="ws-${w.id}">
+ <h2>Worksheet ${i+1} · ${m.title}</h2><p class="note">${m.concept} · about ${m.min} minutes · open <span class="num">${m.file}</span></p>
+ <div class="who"><span>Name(s)</span><span>Group</span><span>Date</span></div>
+ <h3>1 · Predict (before you open the module)</h3><ol>${w.predict.map(q=>`<li>${q}${lines(2)}</li>`).join('')}</ol>
+ <h3>2 · Observe</h3><ol>${w.observe.map(q=>`<li>${q}${lines(1)}</li>`).join('')}</ol>
+ <table class="rec"><tr>${w.table.map(h=>`<th>${h}</th>`).join('')}</tr>${w.rows.map(r=>`<tr><td>${r}</td>${w.table.slice(1).map(()=>'<td></td>').join('')}</tr>`).join('')}</table>
+ <h3>3 · Explain</h3><ol>${w.explain.map(q=>`<li>${q}${lines(3,true)}</li>`).join('')}</ol>
+ <p class="noprint" style="margin-top:12px"><a href="${m.file}">Open ${m.title} →</a></p></section>`}).join('');
+EL.$('#bPrint').onclick=()=>{try{window.print()}catch(e){EL.toast('Printing is blocked here. Open the page directly in your browser to print.')}};
+}
+</script>
+</body>
+</html>

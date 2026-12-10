@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flicker &amp; Light Link · EventLens Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+<style>
+#fW{min-height:240px}
+input[type=text]{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;width:100%}
+.bits{font-family:"IBM Plex Mono",monospace;font-size:13px;word-break:break-all;background:var(--soft);border-radius:8px;padding:8px 10px}
+.bits .bad{color:var(--off);font-weight:600}
+.big{font-size:22px;font-family:"IBM Plex Mono",monospace}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+  <div><h1>Flicker &amp; Light Link</h1><p>LED lights flicker far too fast for our eyes, but an event pixel reacts to each change. Part 1 measures the frequency of four LEDs at once. Part 2 turns an LED into a transmitter and sends a text message to the event camera.</p>
+  <div class="meta"><span class="chip">Intermediate</span><span class="chip">20 min</span><span class="chip">Concept: optical communication</span></div></div>
+  <div class="goals"><b>You will learn</b><ul><li>Why frame cameras alias flicker, and event cameras do not</li><li>How a flicker frequency can be measured from event timing</li><li>How Manchester coding sends bits with light, and what limits the bit rate</li></ul></div>
+</section>
+
+<section class="bench">
+  <div class="card stage">
+    <h2>Part 1 · Four flickering LEDs</h2>
+    <div class="screens three">
+      <figure class="scr"><canvas id="cS" width="96" height="48"></canvas><figcaption>Frame camera, 30 fps</figcaption></figure>
+      <figure class="scr"><canvas id="cE" width="96" height="48"></canvas><figcaption>Events, 5 ms window</figcaption></figure>
+      <figure class="scr"><canvas id="cM" width="96" height="48"></canvas><figcaption>Measured frequency map</figcaption></figure>
+    </div>
+    <div class="kpis" id="kL"></div>
+    <h2 style="margin-top:8px">Part 2 · Send a message with light</h2>
+    <div class="fig" id="fW"><canvas id="cW"></canvas></div>
+    <div class="legend"><span><i class="dot" style="background:var(--warn)"></i>LED light level</span><span><i class="dot" style="background:var(--on)"></i>ON events</span><span><i class="dot" style="background:var(--off)"></i>OFF events</span><span>first 24 bits shown</span></div>
+    <div><span class="note">Received</span><div class="big" id="rx">–</div></div>
+    <div class="bits" id="bits"></div>
+    <div class="kpis" id="kC"></div>
+  </div>
+  <div class="card ctl">
+    <h2>LEDs (Part 1)</h2>
+    <div id="pL"></div>
+    <button id="bMeasure" class="primary">Measure again</button>
+    <h2>Link (Part 2)</h2>
+    <label for="msg" style="font-size:14px">Message</label><input id="msg" type="text" maxlength="24" value="Hello EVK4">
+    <div id="pC"></div>
+    <button id="bSend" class="primary">Send</button>
+    <p class="note">Each bit is sent as a transition: low→high is 1, high→low is 0 (Manchester code). The receiver reads the polarity of the events in the middle of each bit.</p>
+  </div>
+</section>
+
+<section class="learn">
+  <div class="card task"><h2>Try this</h2><ol>
+    <li><b>Aliasing.</b> Watch the frame camera in Part 1. Do the LEDs look like they blink at their true rates? Which ones seem steady?</li>
+    <li><b>Measure.</b> Compare the measured frequencies with the set values. Change one LED to 1000 Hz and measure again.</li>
+    <li><b>Send.</b> Send your name at 1 kbit/s. Then raise the bit rate until errors appear. What limits the rate?<q>Look at the refractory period and the noise level.</q></li>
+    <li><b>Dim the LED.</b> Lower the LED contrast. Why do errors increase?</li>
+    <li><b>Compare.</b> A 30 fps frame camera can read at most about 15 bits per second this way. How many times faster is the event link?</li>
+  </ol></div>
+  <div class="card"><h2>How it works</h2>
+    <p>A frame camera samples 30 times a second, so a 100 Hz LED is sampled at random points of its cycle and looks steady or slowly beating (aliasing). An event pixel fires an ON event at each rising edge. The interval between rising edges gives the period, and 1/period gives the frequency, per pixel.</p>
+    <p>For communication, Manchester coding puts a transition in the middle of every bit, so the receiver only needs the polarity of the events there: ON means 1, OFF means 0. The bit rate is limited by how quickly the pixel can fire again (refractory period and latency), by noise, and by how strong the light change is. Event cameras have been studied for this kind of optical camera communication, for example between vehicles and infrastructure.</p>
+    <details><summary>Model limits</summary><p class="note">The pixel latency and bandwidth limits of real sensors, and ambient-light changes, are simplified. Real links also need synchronisation and error-correcting codes.</p></details>
+  </div>
+</section>
+</main>
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
+<script>
+{
+EL.header('flicker');EL.footer();
+const W=96,H=48,N=W*H;
+const PL={f1:50,f2:120,f3:300,f4:700};
+EL.fields(EL.$('#pL'),[1,2,3,4].map(i=>({k:'f'+i,label:'LED '+i+' frequency',min:5,max:2000,step:1,log:true,fmt:v=>v.toFixed(0)+' Hz'})),PL,()=>{});
+const LEDS=[[16,24],[38,24],[60,24],[82,24]];
+let evL=null,fmap=null;
+function measure(){
+ const fs=[PL.f1,PL.f2,PL.f3,PL.f4],S=new EL.Sensor(W,H,{thrOn:0.25,thrOff:0.25,sigma:0.03,refr:0.00005,shot:0.2,seed:2}),L=new Float32Array(N),fps=Math.min(40000,Math.max(8000,Math.max(...fs)*20)),T=0.12;
+ evL=new EL.Events(1<<18);const base=new Float32Array(N);for(let i=0;i<N;i++)base[i]=Math.log(30+(i%7)+5);
+ for(let k=0;k<=T*fps;k++){const t=k/fps;L.set(base);fs.forEach((f,j)=>{const on=Math.sin(2*Math.PI*f*t+j)>0,[cx,cy]=LEDS[j];for(let y=cy-5;y<=cy+5;y++)for(let x=cx-5;x<=cx+5;x++)if((x-cx)**2+(y-cy)**2<=25)L[y*W+x]=Math.log((on?600:25)+5)});S.step(L,(k-1)/fps,t,evL)}
+ fmap=EL.frequencyMap(evL,W,H,0,T,6);
+ const meas=LEDS.map(([cx,cy])=>{const v=[];for(let y=cy-3;y<=cy+3;y++)for(let x=cx-3;x<=cx+3;x++){const f=fmap[y*W+x];if(f>0)v.push(f)}v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:0});
+ EL.$('#kL').innerHTML=meas.map((m,j)=>`<div class="kpi"><b>${m?m.toFixed(1):'–'} Hz</b><span>LED ${j+1} measured (set ${fs[j].toFixed(0)} Hz, error ${m?((m/fs[j]-1)*100).toFixed(1):'–'} %)</span></div>`).join('');
+ // frequency map image
+ const x=EL.$('#cM').getContext('2d'),im=x.createImageData(W,H);const lo=Math.log(5),hi=Math.log(2000);
+ for(let i=0;i<N;i++){const f=fmap[i],o=i*4;if(f>0){const u=EL.clamp((Math.log(f)-lo)/(hi-lo),0,1);im.data[o]=255*EL.clamp(1.5-Math.abs(4*u-3),0,1);im.data[o+1]=255*EL.clamp(1.5-Math.abs(4*u-2),0,1);im.data[o+2]=255*EL.clamp(1.5-Math.abs(4*u-1),0,1)}else{im.data[o]=im.data[o+1]=im.data[o+2]=12}im.data[o+3]=255}
+ x.putImageData(im,0,0);x.fillStyle='#fff';x.font='6px monospace';meas.forEach((m,j)=>{if(m)x.fillText(m.toFixed(0),LEDS[j][0]-6,LEDS[j][1]+12)});
+}
+EL.$('#bMeasure').onclick=measure;
+// animated views
+const xS=EL.$('#cS').getContext('2d'),xE=EL.$('#cE').getContext('2d'),iS=xS.createImageData(W,H),iE=xE.createImageData(W,H);let tA=0,nextF=0;
+const pal={bg:[8,10,13],on:[77,155,255],off:[255,99,105]};
+EL.loop(dt=>{if(!evL)return;tA+=dt;
+ if(tA>=nextF){nextF=tA+1/30;const fs=[PL.f1,PL.f2,PL.f3,PL.f4],d=iS.data,te=performance.now()/1000;// 1 ms exposure snapshot
+  for(let i=0;i<N;i++){const o=i*4;d[o]=d[o+1]=d[o+2]=35+(i%7);d[o+3]=255}
+  fs.forEach((f,j)=>{const on=Math.sin(2*Math.PI*f*te+j)>0,[cx,cy]=LEDS[j];for(let y=cy-5;y<=cy+5;y++)for(let x=cx-5;x<=cx+5;x++)if((x-cx)**2+(y-cy)**2<=25){const o=(y*W+x)*4;const g=on?250:30;d[o]=g;d[o+1]=g*0.95;d[o+2]=g*0.8}});xS.putImageData(iS,0,0)}
+ const tt=0.005+((tA*0.02)%0.11);EL.renderEvents(evL,iE,W,tt,0.005,'pol',{pal});xE.putImageData(iE,0,0)});
+// ---------- light link ----------
+const PC={rate:1000,contrast:12,refr:0.05,noise:20};
+EL.fields(EL.$('#pC'),[
+ {k:'rate',label:'Bit rate',min:50,max:20000,step:1,log:true,fmt:v=>v>=1000?(v/1000).toFixed(1)+' kbit/s':v.toFixed(0)+' bit/s'},
+ {k:'contrast',label:'LED on/off ratio',min:1.1,max:30,step:0.1,log:true,fmt:v=>v.toFixed(1)+' : 1'},
+ {k:'refr',label:'Pixel refractory period',min:0.001,max:2,step:0.001,log:true,fmt:v=>v.toFixed(3)+' ms'},
+ {k:'noise',label:'Shot noise',min:0,max:500,step:1,fmt:v=>v.toFixed(0)+' Hz/px'}],PC,()=>{});
+let link=null;
+function send(){
+ const text=EL.$('#msg').value||' ',pre=[1,0,1,0,1,1],bits=[...pre,...EL.textToBits(text)],half=EL.manchester(bits),T=1/PC.rate,fps=Math.min(400000,40*PC.rate),dur=bits.length*T;
+ const w=6,S=new EL.Sensor(w,w,{thrOn:0.25,thrOff:0.25,sigma:0.03,refr:PC.refr/1000,shot:PC.noise,seed:9}),L=new Float32Array(w*w),ev=new EL.Events(1<<14),lvl=[];
+ const hiL=Math.log(30*PC.contrast+5),loL=Math.log(30+5);
+ for(let k=0;k<=dur*fps;k++){const t=k/fps,h=Math.min(half.length-1,Math.floor(t/(T/2)));L.fill(half[h]?hiL:loL);S.step(L,(k-1)/fps,t,ev)}
+ const dec=EL.decodeManchester(ev,{x0:0,y0:0,x1:w-1,y1:w-1},0,T,bits.length),rxBits=dec.bits.slice(pre.length);
+ let err=0;for(let i=0;i<rxBits.length;i++)if(rxBits[i]!==bits[pre.length+i])err++;
+ link={bits,half,ev,T,dec,err,text,rx:EL.bitsToText(rxBits)};drawLink();
+ EL.$('#rx').textContent=link.rx.replace(/[\u0000-\u001f�]/g,'·')||'(nothing decoded)';
+ EL.$('#bits').innerHTML=rxBits.map((b,i)=>b===bits[pre.length+i]?b:`<span class="bad">${b}</span>`).join('').replace(/(.{8})/g,'$1 ');
+ const ber=err/rxBits.length;
+ EL.$('#kC').innerHTML=[[err+' / '+rxBits.length,'bit errors'],[(ber*100).toFixed(2)+' %','bit error rate'],[(PC.rate/15).toFixed(0)+'×','faster than a 30 fps camera (≈15 bit/s)'],[EL.fmtN(ev.n),'events received']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('');
+}
+function drawLink(){if(!link)return;const {half,ev,T}=link,show=24,tEnd=show*T,lv=[],on=[],off=[];
+ for(let h=0;h<Math.min(half.length,show*2);h++){lv.push([h*T/2*1000,half[h]]);lv.push([(h+1)*T/2*1000,half[h]])}
+ const b=ev.lb(tEnd);const cnt=new Map();for(let i=0;i<b;i++){const key=Math.round(ev.t[i]/(T/40));cnt.set(key,(cnt.get(key)||0)+(ev.p[i]?1:-1))}
+ for(const [k,c] of cnt){const t=k*T/40*1000;(c>0?on:off).push([t,c>0?Math.min(1.4,0.5+c*0.05):Math.max(-1.4,-0.5+c*0.05)])}
+ const vl=[];for(let k=0;k<=show;k++)vl.push({x:k*T*1000,color:EL.css('--line')});
+ EL.plot(EL.$('#cW'),{xr:[0,tEnd*1000],yr:[-1.5,1.6],xlab:'time (ms)',vlines:vl,series:[{pts:lv.map(([t,v])=>[t,v*1.2-0.1]),color:EL.css('--warn'),width:2},{pts:on,color:EL.css('--on'),stems:true},{pts:off,color:EL.css('--off'),stems:true}],fmty:()=>'',fmtx:v=>+v.toPrecision(3)});
+}
+EL.$('#bSend').onclick=send;EL.onResize([EL.$('#fW')],drawLink);EL.onTheme(drawLink);
+measure();send();
+}
+</script>
+</body>
+</html>

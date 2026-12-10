@@ -3,691 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EventLens</title>
+<title>EventLens Lab</title>
+<meta name="description" content="Open-source, browser-based teaching suite for event cameras: interactive modules, a DVS simulation engine, worksheets and an instructor guide.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
 <style>
-/* VOICE: a calm lab instrument — precise, quiet, numbers you can trust.
-   IDEA: a sensor evaluation bench: frame camera on the left, event sensor on the right, a scope trace below.
-   PICTURE: the live event stream itself (ON blue / OFF red), side by side with the input frame.
-   COLOUR and TYPE: white bench / graphite night, polarity blue #1f6feb and red #e5484d as the only hues; IBM Plex Sans + Plex Mono for readouts.
-   LAYOUT: stage (viewers, transport, rate trace) left; tabbed instrument panel right; stacks on phones. */
-:root{color-scheme:light dark;
---bg:light-dark(#f4f5f7,#0d1014);--card:light-dark(#ffffff,#161a20);--ink:light-dark(#14171c,#e8eaee);--mute:light-dark(#5c6470,#9aa3af);
---line:light-dark(#dfe2e7,#262c35);--on:light-dark(#1f6feb,#4d9bff);--off:light-dark(#e5484d,#ff6369);--soft:light-dark(#eef1f5,#1d222a);--focus:light-dark(#1f6feb,#7ab4ff)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-.mono,.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
-header{display:flex;align-items:center;gap:12px;padding:14px max(3vw,14px);border-bottom:1px solid var(--line);background:var(--card)}
-header h1{font-size:20px;line-height:1.05;margin:0;font-weight:600}
-header p{margin:0;color:var(--mute);font-size:14px}
-header svg{flex:none}
-.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px max(3vw,14px);max-width:1500px;margin:0 auto}
-.stage,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px}
-.stage{padding:12px;display:flex;flex-direction:column;gap:10px}
-.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.seg button,.btn,.tabs button,select,input[type=number]{font:inherit;font-size:15px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
-.seg button[aria-pressed=true],.tabs button[aria-selected=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
-.btn.primary{background:var(--on);border-color:var(--on);color:#fff;font-weight:500}
-.btn:disabled{opacity:.45;cursor:default}
-button:focus-visible,select:focus-visible,input:focus-visible,label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-.spacer{flex:1}
-.screens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative}
-.screens.one{grid-template-columns:minmax(0,1fr)}
-figure{margin:0;position:relative;background:#000;border-radius:8px;overflow:hidden}
-figure canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
-figcaption{position:absolute;left:8px;top:8px;font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff}
-#w3d canvas{aspect-ratio:16/10;height:auto;image-rendering:auto;cursor:grab;touch-action:none}
-.hidden{display:none!important}
-.empty{display:grid;place-items:center;text-align:center;gap:14px;padding:36px 16px;border:1px dashed var(--line);border-radius:10px;min-height:300px;background:
-radial-gradient(circle at 30% 40%,color-mix(in srgb,var(--on) 14%,transparent) 0 2px,transparent 3px) 0 0/22px 22px,
-radial-gradient(circle at 70% 60%,color-mix(in srgb,var(--off) 14%,transparent) 0 2px,transparent 3px) 0 0/30px 30px}
-.empty h2{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.1;font-weight:600;text-wrap:balance}
-.empty p{margin:0;color:var(--mute);max-width:52ch}
-.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.transport{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
-.transport input[type=range]{width:100%}
-.readout{font-size:14px;white-space:nowrap}
-.ctrls{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px;color:var(--mute)}
-.ctrls label{display:flex;align-items:center;gap:8px}
-.ctrls input[type=range]{width:130px}
-.fig{position:relative;height:120px}
-.fig>canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-.legend{display:flex;gap:14px;font-size:13px;color:var(--mute)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.panel{display:flex;flex-direction:column;overflow:hidden}
-.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs button{flex:none;min-height:38px;padding:4px 12px;border-color:transparent}
-.pane{padding:16px;display:none;flex-direction:column;gap:14px}
-.pane.on{display:flex}
-.pane h3{margin:0;font-size:17px;font-weight:600}
-.pane p,.note{margin:0;font-size:14px;color:var(--mute)}
-.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:14px}
-.field input[type=range]{grid-column:1/-1;width:100%}
-.field .num{font-size:13px}
-.field select{width:100%;grid-column:1/-1}
-.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.presets button{font:inherit;font-size:14px;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
-.presets button[aria-pressed=true]{border-color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
-.presets small{display:block;color:var(--mute);font-size:12px}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--on);transition:width .15s}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.kpi{background:var(--soft);border-radius:8px;padding:10px}
-.kpi b{display:block;font-size:22px;line-height:1.1;font-family:"IBM Plex Mono",monospace;font-weight:500}
-.kpi span{font-size:13px;color:var(--mute)}
-.verdict{border-left:3px solid var(--on);padding:4px 0 4px 12px;font-size:14px}
-.verdict li{margin-bottom:4px}
-.verdict ul{margin:0;padding-left:18px}
-.learn h4{margin:8px 0 2px;font-size:15px}
-.learn p,.learn li{font-size:14px;color:var(--ink)}
-.learn ul{margin:0;padding-left:18px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:8px;font-size:14px;max-width:90vw;z-index:9;opacity:0;transition:opacity .2s;pointer-events:none}
-.toast.show{opacity:1}
-.warn{font-size:13px;color:var(--off)}
-@media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.screens{grid-template-columns:minmax(0,1fr)}.ctrls input[type=range]{width:100px}header p{display:none}.app{padding:10px}}
-@media(prefers-reduced-motion:reduce){.bar i,.toast{transition:none}}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px 40px;align-items:center;margin:10px 0 28px}
+.hero h1{font-size:clamp(34px,5vw,54px);line-height:1.03;margin:0 0 12px;font-weight:600;text-wrap:balance}
+.hero p{color:var(--mute);margin:0 0 16px;font-size:17px;max-width:54ch}
+.heroFig{background:#000;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:16/9}
+.heroFig canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.heroFig span{position:absolute;left:10px;bottom:10px;font-size:12px;color:#fff;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:99px}
+.cta{display:flex;flex-wrap:wrap;gap:8px}
+.cta a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:500;border:1px solid var(--line);color:var(--ink);background:var(--card)}
+.cta a.primary{background:var(--on);border-color:var(--on);color:#fff}
+h2.sec{font-size:24px;margin:30px 0 4px;font-weight:600}
+p.sub{color:var(--mute);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+a.mod{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);transition:border-color .15s}
+a.mod:hover{border-color:var(--on)}
+a.mod b{font-size:17px}
+a.mod p{margin:0;color:var(--mute);font-size:14.5px;flex:1}
+a.mod .k{font-size:12.5px;color:var(--on);font-weight:500}
+.n{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--mute)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.three .card p{font-size:14.5px;color:var(--mute);margin:6px 0 10px}
+pre{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:13px;overflow-x:auto;margin:6px 0 0}
+@media(max-width:860px){.hero,.three{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){a.mod{transition:none}}
 </style>
 </head>
 <body>
-<header>
-  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><g fill="#1f6feb"><rect x="8" y="9" width="4" height="4"/><rect x="14" y="15" width="4" height="4"/><rect x="20" y="9" width="4" height="4"/></g><g fill="#e5484d"><rect x="8" y="21" width="4" height="4"/><rect x="20" y="21" width="4" height="4"/></g></svg>
-  <div><h1>EventLens</h1><p>Turn phone video into event-camera data, for research and teaching</p></div>
-</header>
-
-<main class="app">
-<section class="stage" aria-label="Viewer">
-  <div class="seg" id="viewSeg">
-    <button data-view="side" aria-pressed="true">Side by side</button>
-    <button data-view="events" aria-pressed="false">Events</button>
-    <button data-view="3d" aria-pressed="false">3D x‑y‑t</button>
-    <span class="spacer"></span>
-    <select id="mode" aria-label="Event display">
-      <option value="pol">Polarity</option>
-      <option value="ts">Time surface</option>
-      <option value="ovl">Overlay on frame</option>
-      <option value="cnt">Event count</option>
-    </select>
-  </div>
-
-  <div id="empty" class="empty">
+<main class="wrap">
+  <section class="hero">
     <div>
-      <h2>See your scene the way an event camera would</h2>
-      <p>Record a short clip, or pick one from your gallery. EventLens turns it into ON/OFF events you can play back, tune and export.</p>
+      <h1>Learn event cameras by playing with one</h1>
+      <p>EventLens Lab is a free, open-source teaching suite for neuromorphic event cameras. Nine interactive modules run in any browser, on a phone or a laptop, with nothing to install. Worksheets, an instructor guide and a quiz come with it.</p>
+      <div class="cta"><a class="primary" href="eventlens.html">Try EventLens on your phone</a><a href="pixel.html">Start with Pixel Lab</a><a href="guide.html">For teachers</a></div>
     </div>
-    <div class="row">
-      <label class="btn primary">Record video<input id="fRec" type="file" accept="video/*" capture="environment" class="hidden"></label>
-      <label class="btn">Choose video<input id="fPick" type="file" accept="video/*" class="hidden"></label>
-      <button class="btn" id="bDemo">Try demo scene</button>
-    </div>
-    <p class="note">Works best with clips under 20 seconds, the phone held still, and good light.</p>
+    <div class="heroFig"><canvas id="hero" width="192" height="108" aria-label="Animated simulated event stream of a spinning fan"></canvas><span>Live simulation · ON events blue, OFF events red</span></div>
+  </section>
+
+  <h2 class="sec">Modules</h2>
+  <p class="sub">Each module teaches one idea, with guided activities, an explanation and the limits of the model. Suggested order follows the list.</p>
+  <div class="grid" id="mods"></div>
+
+  <h2 class="sec">Teaching kit</h2>
+  <p class="sub">Ready for a 90‑minute lab session, or as self-study.</p>
+  <div class="three">
+    <div class="card"><h2>Worksheets</h2><p>Printable activity sheets for every module, with prediction-first questions.</p><a href="worksheets.html">Open worksheets</a></div>
+    <div class="card"><h2>Instructor guide</h2><p>Lesson plans for 45, 90 and 180 minutes, learning outcomes, answers and common misconceptions.</p><a href="guide.html">Open guide</a></div>
+    <div class="card"><h2>Self-check quiz</h2><p>Fifteen questions with explanations, covering all modules.</p><a href="quiz.html">Take the quiz</a></div>
   </div>
 
-  <div id="screens" class="screens hidden">
-    <figure id="wSrc"><canvas id="cvSrc" width="320" height="180"></canvas><figcaption>Frame camera · input</figcaption></figure>
-    <figure id="wEv"><canvas id="cvEv" width="320" height="180"></canvas><figcaption>Event camera · converted</figcaption></figure>
-    <figure id="w3d" class="hidden"><canvas id="cv3d"></canvas><figcaption>Drag to rotate · time runs into the screen</figcaption></figure>
+  <h2 class="sec">For researchers and developers</h2>
+  <p class="sub">The modules are built on <b>el-core.js</b>, a dependency-free JavaScript engine that runs in the browser and in Node.js.</p>
+  <div class="three">
+    <div class="card"><h2>Simulate</h2><p>A frame-driven DVS pixel model with threshold mismatch, refractory period, shot noise and leak.</p>
+<pre>const S = new ELcore.Sensor(W, H, ELcore.PRESETS[0].p);
+const ev = new ELcore.Events();
+S.step(logFrame, t0, t1, ev);</pre></div>
+    <div class="card"><h2>Process</h2><p>Noise filters, event frames, time surfaces, voxel grids, contrast maximisation and flicker decoding.</p>
+<pre>const keep = ELcore.baFilter(ev, W, H, 5e-3);
+const vg = ELcore.voxelGrid(ev, W, H, 0, 0.05, 5);
+const flow = ELcore.cmaxSolve(ev, W, H, 0, ev.n, 0);</pre></div>
+    <div class="card"><h2>Export</h2><p>NumPy .npz, Prophesee-style .dat and CSV, so data opens in Python tools such as EventCV or Tonic.</p>
+<pre>// verified by 14 analytic tests
+npm test</pre></div>
   </div>
-
-  <div id="playUI" class="hidden">
-    <div class="transport">
-      <button class="btn" id="bPlay" aria-label="Play">▶</button>
-      <input type="range" id="scrub" min="0" max="1000" value="0" step="1" aria-label="Time">
-      <span class="readout num" id="tRead">0.000 s</span>
-    </div>
-    <div class="ctrls" style="margin-top:8px">
-      <label>Speed <select id="speed"><option value="1">1×</option><option value="0.25">¼×</option><option value="0.1" selected>0.1×</option><option value="0.02">0.02×</option><option value="0.005">0.005×</option></select></label>
-      <label>Window <input type="range" id="win" min="0" max="100" value="45"><span class="num" id="winRead">10 ms</span></label>
-      <label>Canvas <select id="bgSel"><option value="auto">Auto</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
-    </div>
-  </div>
-
-  <div id="chartUI" class="hidden">
-    <div class="legend"><span><i class="dot" style="background:var(--on)"></i>ON events/s</span><span><i class="dot" style="background:var(--off)"></i>OFF events/s</span><span class="spacer"></span><span class="num" id="rateNow"></span></div>
-    <div class="fig"><canvas id="cvRate" aria-label="Event rate over time; tap to seek"></canvas></div>
-  </div>
-</section>
-
-<aside class="panel" aria-label="Controls">
-  <div class="tabs" role="tablist">
-    <button role="tab" data-tab="input" aria-selected="true">Input</button>
-    <button role="tab" data-tab="sensor" aria-selected="false">Sensor</button>
-    <button role="tab" data-tab="analyse" aria-selected="false">Analyse</button>
-    <button role="tab" data-tab="export" aria-selected="false">Export</button>
-    <button role="tab" data-tab="learn" aria-selected="false">Learn</button>
-  </div>
-
-  <div class="pane on" id="p-input">
-    <h3>Input video</h3>
-    <div class="row" style="justify-content:flex-start">
-      <label class="btn primary">Record<input id="fRec2" type="file" accept="video/*" capture="environment" class="hidden"></label>
-      <label class="btn">Choose<input id="fPick2" type="file" accept="video/*" class="hidden"></label>
-      <button class="btn" id="bDemo2">Demo scene</button>
-    </div>
-    <p id="srcInfo" class="note">No video loaded yet.</p>
-    <div class="field"><span>Working resolution</span><span></span>
-      <select id="sWidth"><option value="160">160 px wide (fast)</option><option value="240">240 px wide</option><option value="320" selected>320 px wide</option><option value="480">480 px wide (slow, more memory)</option></select></div>
-    <div class="field"><span>Frames read per second</span><span></span>
-      <select id="sFps"><option value="30" selected>30 fps (normal video)</option><option value="60">60 fps</option><option value="120">120 fps (slow‑mo)</option><option value="240">240 fps (slow‑mo)</option></select></div>
-    <div class="field"><span>Slow‑motion factor</span><span class="num" id="vSlow">1×</span>
-      <input type="range" id="sSlow" min="1" max="16" step="1" value="1"></div>
-    <p class="note">If your phone saved a 240 fps clip that plays back slowed down at 30 fps, set frames to 30 and the factor to 8. Timestamps are then in real time.</p>
-    <div class="field"><span>Max clip length</span><span class="num" id="vMax">20 s</span>
-      <input type="range" id="sMax" min="2" max="60" step="1" value="20"></div>
-    <div id="progWrap" class="hidden"><div class="bar"><i id="prog"></i></div><p class="note" id="progTxt" style="margin-top:6px"></p></div>
-    <div class="row" style="justify-content:flex-start"><button class="btn" id="bReload" disabled>Re‑read video with these settings</button><button class="btn hidden" id="bCancel">Cancel</button></div>
-  </div>
-
-  <div class="pane" id="p-sensor">
-    <h3>Sensor model</h3>
-    <p>Presets are rough starting points, not calibrated to any datasheet. Changes re‑convert automatically.</p>
-    <div class="presets" id="presets"></div>
-    <div id="params"></div>
-    <p class="note" id="convInfo"></p>
-  </div>
-
-  <div class="pane" id="p-analyse">
-    <h3>Would an event camera help here?</h3>
-    <div class="kpis" id="kpis"><p class="note">Convert a clip to see the numbers.</p></div>
-    <div class="verdict" id="verdict"></div>
-    <p class="note">Bandwidth assumes about 4 bytes per event (EVT 2.0 style) and 8‑bit greyscale frames at the same resolution and frame rate. Real sensors differ. Use this to compare scenes, not as a guarantee.</p>
-  </div>
-
-  <div class="pane" id="p-export">
-    <h3>Export</h3>
-    <p>Events are exported with timestamps in microseconds, x/y in working-resolution pixels, and polarity p = 1 (ON) or 0 (OFF).</p>
-    <button class="btn primary" id="xBundle" disabled>Research bundle (.zip)</button>
-    <p class="note">Contains NumPy arrays (x, y, t, p .npy), a Prophesee‑style .dat file, metadata.json with all sensor settings and statistics, and a README with Python loaders.</p>
-    <button class="btn" id="xCsv" disabled>Events as CSV</button>
-    <p class="note">One row per event: t_us,x,y,p. Large clips make big files.</p>
-    <button class="btn" id="xVid" disabled>Event video for slides (.webm)</button>
-    <p class="note" id="vidNote">Records the current event view at the chosen speed and window. It takes as long as the playback.</p>
-    <p class="warn hidden" id="xWarn"></p>
-  </div>
-
-  <div class="pane learn" id="p-learn">
-    <h3>How this works</h3>
-    <h4>An event camera</h4>
-    <p>Each pixel works on its own. It fires an event whenever its log brightness changes by more than a set contrast, and records x, y, a microsecond timestamp and the polarity: ON for brighter, OFF for darker. Nothing that stays still produces data.</p>
-    <h4>What EventLens does</h4>
-    <ul>
-      <li>Reads your clip frame by frame and converts each pixel to log brightness.</li>
-      <li>Interpolates between frames and emits an event each time a pixel crosses its threshold, timed where the crossing falls.</li>
-      <li>Adds sensor effects: pixel‑to‑pixel threshold mismatch, refractory period, shot noise and leak events.</li>
-    </ul>
-    <h4>What it cannot do</h4>
-    <ul>
-      <li>Timing is interpolated from 30–240 fps video. It is not true microsecond resolution.</li>
-      <li>No real high dynamic range: the phone has already clipped highlights and crushed shadows.</li>
-      <li>Motion blur and compression artefacts in the video become events too.</li>
-      <li>Noise is a simple model, not a measured sensor.</li>
-    </ul>
-    <h4>Recording tips</h4>
-    <ul>
-      <li>Hold the phone still (a tripod is best) unless you want to study ego‑motion.</li>
-      <li>Use slow‑motion mode when the motion is fast.</li>
-      <li>Lock exposure if you can. Auto‑exposure jumps show up as bursts of events across the whole frame.</li>
-      <li>LED and fluorescent flicker shows up as events. Real event cameras see it too.</li>
-    </ul>
-    <h4>For teaching</h4>
-    <p>Try the demo scene. Raise the contrast threshold and watch the slow parts disappear. Turn noise up to show why real sensors need filtering. Use 3D view to show that an event stream is a point cloud in space and time, not a series of frames.</p>
-  </div>
-</aside>
 </main>
-<div class="toast" id="toast" role="status"></div>
-
+<script src="assets/el-core.js"></script>
+<script src="assets/suite.js"></script>
 <script>
 {
-'use strict';
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-
-/* ---------------- settings ---------------- */
-const PRESETS=[
- {id:'evk4',name:'EVK4‑like',sub:'IMX636, 1 MP class',p:{thrOn:0.22,thrOff:0.22,sigma:0.03,refr:0.1,shot:0.1,leak:0.1,eps:5}},
- {id:'davis',name:'DAVIS346‑like',sub:'older, noisier',p:{thrOn:0.3,thrOff:0.3,sigma:0.05,refr:1,shot:0.5,leak:0.2,eps:8}},
- {id:'ideal',name:'Ideal sensor',sub:'no noise, no mismatch',p:{thrOn:0.2,thrOff:0.2,sigma:0,refr:0,shot:0,leak:0,eps:5}},
- {id:'dark',name:'Low light',sub:'noisy, sluggish',p:{thrOn:0.3,thrOff:0.3,sigma:0.06,refr:0.5,shot:3,leak:1,eps:15}}
-];
-const PARAMS=[
- {k:'thrOn',label:'ON contrast threshold',min:0.05,max:1,step:0.01,fmt:v=>v.toFixed(2)+' log'},
- {k:'thrOff',label:'OFF contrast threshold',min:0.05,max:1,step:0.01,fmt:v=>v.toFixed(2)+' log'},
- {k:'sigma',label:'Threshold mismatch (σ)',min:0,max:0.15,step:0.005,fmt:v=>v.toFixed(3)},
- {k:'refr',label:'Refractory period',min:0,max:5,step:0.05,fmt:v=>v.toFixed(2)+' ms'},
- {k:'shot',label:'Shot noise',min:0,max:10,step:0.1,fmt:v=>v.toFixed(1)+' Hz/px'},
- {k:'leak',label:'Leak events',min:0,max:5,step:0.05,fmt:v=>v.toFixed(2)+' Hz/px'},
- {k:'eps',label:'Log floor (dark‑area damping)',min:1,max:40,step:1,fmt:v=>v.toFixed(0)}
-];
-const S={width:320,fps:30,slow:1,maxSec:20,view:'side',mode:'pol',speed:0.1,win:45,bg:'auto',preset:'evk4',...PRESETS[0].p};
-try{Object.assign(S,JSON.parse(localStorage.getItem('eventlens')||'{}'))}catch(e){}
-const saveS=()=>{try{localStorage.setItem('eventlens',JSON.stringify(S))}catch(e){}};
-
-/* ---------------- state ---------------- */
-let src=null;      // {name,W,H,frames:[Uint8Array],times:Float64Array (s),dur, kind, file}
-let EV=null;       // event store
-let job=0;         // cancellation token
-let tCur=0, playing=false, dirty=true, yaw=-0.6, pitch=0.35;
-const toast=(m,ms=2600)=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),ms)};
-const sleep0=()=>new Promise(r=>setTimeout(r,0));
-const winMs=()=>{const v=S.win/100;return 0.1*Math.pow(10,v*4)}; // 0.1 ms … 1000 ms
-const fmtN=n=>n>=1e9?(n/1e9).toFixed(2)+' G':n>=1e6?(n/1e6).toFixed(2)+' M':n>=1e3?(n/1e3).toFixed(1)+' k':String(Math.round(n));
-const fmtB=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':b>=1e3?(b/1e3).toFixed(0)+' kB':b+' B';
-
-/* ---------------- random ---------------- */
-function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
-function gauss(r){let u=0,v=0;while(u===0)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
-function poisson(r,l){if(l<=0)return 0;if(l>40)return Math.max(0,Math.round(l+Math.sqrt(l)*gauss(r)));let L=Math.exp(-l),k=0,p=1;do{k++;p*=r()}while(p>L);return k-1}
-
-/* ---------------- event store ---------------- */
-const MAXEV=12e6;
-class Store{
- constructor(cap=1<<20){this.n=0;this.cap=cap;this.x=new Uint16Array(cap);this.y=new Uint16Array(cap);this.t=new Uint32Array(cap);this.p=new Uint8Array(cap);this.truncated=false}
- grow(){const c=Math.min(this.cap*2,MAXEV);const g=(A,o)=>{const a=new A(c);a.set(o);return a};this.x=g(Uint16Array,this.x);this.y=g(Uint16Array,this.y);this.t=g(Uint32Array,this.t);this.p=g(Uint8Array,this.p);this.cap=c}
- lb(v){let lo=0,hi=this.n;const t=this.t;while(lo<hi){const m=(lo+hi)>>1;if(t[m]<v)lo=m+1;else hi=m}return lo}
-}
-
-/* ---------------- frame sources ---------------- */
-function once(el,ev,ms=4000){return new Promise((res,rej)=>{const to=setTimeout(()=>{el.removeEventListener(ev,h);res(false)},ms);const h=()=>{clearTimeout(to);res(true)};el.addEventListener(ev,h,{once:true})})}
-function grayOf(ctx,W,H){const d=ctx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;return g}
-function frameBudget(W,H){return Math.max(30,Math.floor(160e6/(W*H)))}
-
-async function readVideo(file,token){
- const url=URL.createObjectURL(file);
- const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
- const ok=await new Promise(res=>{v.onloadeddata=()=>res(true);v.onerror=()=>res(false);setTimeout(()=>res(v.readyState>=2),15000)});
- if(!ok||!v.videoWidth)throw new Error('This browser could not decode the video. Try recording in H.264 (“Most compatible”) format.');
- let dur=v.duration;
- if(!isFinite(dur)){v.currentTime=1e7;await once(v,'seeked');dur=v.duration;v.currentTime=0;await once(v,'seeked')}
- const W=S.width,H=Math.max(2,Math.round(W*v.videoHeight/v.videoWidth/2)*2);
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d',{willReadFrequently:true});
- const step=1/S.fps;let n=Math.floor(Math.min(dur,S.maxSec)*S.fps+1e-6)+1;
- const budget=frameBudget(W,H);let capped=false;if(n>budget){n=budget;capped=true}
- const frames=[],times=new Float64Array(n);
- for(let i=0;i<n;i++){
-  if(token!==job){URL.revokeObjectURL(url);return null}
-  const t=Math.min(dur-0.001,i*step);
-  if(i===0&&v.currentTime<1e-4&&v.readyState>=2){}else{v.currentTime=t;await once(v,'seeked')}
-  ctx.drawImage(v,0,0,W,H);frames.push(grayOf(ctx,W,H));times[i]=i*step/S.slow;
-  if(i%4===0){setProg(i/n,`Reading frame ${i+1} of ${n}`);await sleep0()}
- }
- URL.revokeObjectURL(url);
- return {name:file.name||'recording',kind:'video',file,W,H,frames,times,dur:times[n-1],srcW:v.videoWidth,srcH:v.videoHeight,srcDur:dur,capped};
-}
-
-function makeDemo(){
- const W=S.width,H=Math.round(W*9/16/2)*2,fps=120,n=Math.round(4*fps)+1;
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});
- const bg=document.createElement('canvas');bg.width=W;bg.height=H;const b=bg.getContext('2d');
- const r=rng(7);const gr=b.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#5a6270');gr.addColorStop(1,'#2b3038');b.fillStyle=gr;b.fillRect(0,0,W,H);
- for(let i=0;i<90;i++){b.fillStyle=`rgba(255,255,255,${0.04+r()*0.12})`;b.fillRect(r()*W,r()*H,2+r()*W*0.06,2+r()*H*0.06)}
- b.fillStyle='#8a929e';b.fillRect(0,H*0.82,W,H*0.18);
- const frames=[],times=new Float64Array(n);
- for(let i=0;i<n;i++){
-  const t=i/fps;c.drawImage(bg,0,0);
-  // spinning fan
-  const cx=W*0.3,cy=H*0.45,R=H*0.3;c.save();c.translate(cx,cy);c.rotate(t*2*Math.PI*0.8);c.fillStyle='#e9edf2';
-  for(let k=0;k<3;k++){c.rotate(2*Math.PI/3);c.beginPath();c.ellipse(R*0.5,0,R*0.5,R*0.13,0,0,2*Math.PI);c.fill()}c.restore();
-  c.fillStyle='#1b1f24';c.beginPath();c.arc(cx,cy,R*0.1,0,2*Math.PI);c.fill();
-  // bouncing ball
-  const bx=W*0.62+W*0.25*Math.sin(t*2.1),by=H*0.82-Math.abs(Math.sin(t*3.3))*H*0.55;
-  c.fillStyle='#f4c542';c.beginPath();c.arc(bx,by-H*0.06,H*0.06,0,2*Math.PI);c.fill();
-  // flickering LED, 5 Hz
-  c.fillStyle=(Math.floor(t*10)%2)?'#ffffff':'#3a3f46';c.fillRect(W*0.9,H*0.1,W*0.04,W*0.04);
-  frames.push(grayOf(c,W,H));times[i]=t;
- }
- return {name:'Demo scene (fan, ball, flickering LED)',kind:'demo',W,H,frames,times,dur:times[n-1],srcW:W,srcH:H,srcDur:times[n-1]};
-}
-
-/* ---------------- converter ---------------- */
-async function convert(token){
- const {W,H,frames,times}=src,N=W*H,P=S;
- const lut=new Float32Array(256);for(let i=0;i<256;i++)lut[i]=Math.log(i+P.eps);
- const r=rng(1234);
- const tOn=new Float32Array(N),tOff=new Float32Array(N);
- for(let i=0;i<N;i++){tOn[i]=Math.max(0.02,P.thrOn+P.sigma*gauss(r));tOff[i]=Math.max(0.02,P.thrOff+P.sigma*gauss(r))}
- const ref=new Float32Array(N),prev=new Float32Array(N),last=new Float64Array(N).fill(-1e9);
- const f0=frames[0];for(let i=0;i<N;i++){ref[i]=prev[i]=lut[f0[i]]}
- const st=new Store(1<<18);const refr=P.refr/1000;
- let cap=1<<16,bx=new Uint16Array(cap),by=new Uint16Array(cap),bt=new Float64Array(cap),bp=new Uint8Array(cap),bn=0;
- const push=(x,y,t,p)=>{if(bn>=cap){cap*=2;const g=(A,o)=>{const a=new A(cap);a.set(o);return a};bx=g(Uint16Array,bx);by=g(Uint16Array,by);bt=g(Float64Array,bt);bp=g(Uint8Array,bp)}bx[bn]=x;by[bn]=y;bt[bn]=t;bp[bn]=p;bn++};
- const t0all=performance.now();
- for(let k=1;k<frames.length;k++){
-  if(token!==job)return null;
-  const f=frames[k],ta=times[k-1],tb=times[k],dt=tb-ta;bn=0;
-  if(dt<=0)continue;
-  const leakStep=P.leak*dt;
-  for(let i=0;i<N;i++){
-   const c=lut[f[i]],p=prev[i];
-   if(leakStep)ref[i]-=leakStep*tOn[i];
-   let d=c-ref[i];
-   if(d>=tOn[i]||-d>=tOff[i]){
-    const on=d>0,th=on?tOn[i]:tOff[i];let n=Math.floor(Math.abs(d)/th);if(n>60)n=60;
-    const x=i%W,y=(i/W)|0,span=c-p;
-    for(let j=1;j<=n;j++){
-     const lvl=ref[i]+(on?j:-j)*th;let fr=span===0?1:(lvl-p)/span;if(fr<0)fr=0;else if(fr>1)fr=1;
-     const te=ta+fr*dt;if(te-last[i]>=refr){push(x,y,te,on?1:0);last[i]=te}
-    }
-    ref[i]+=(on?n:-n)*th;
-   }
-   prev[i]=c;
-  }
-  const ns=poisson(r,P.shot*N*dt);
-  for(let s=0;s<ns;s++){const i=Math.floor(r()*N);push(i%W,(i/W)|0,ta+r()*dt,r()<0.5?1:0)}
-  // sort this interval by time and append
-  if(bn){
-   const idx=new Uint32Array(bn);for(let i=0;i<bn;i++)idx[i]=i;idx.sort((a,b)=>bt[a]-bt[b]);
-   if(st.n+bn>st.cap){while(st.n+bn>st.cap&&st.cap<MAXEV)st.grow()}
-   const m=Math.min(bn,st.cap-st.n);
-   for(let q=0;q<m;q++){const e=idx[q],o=st.n+q;st.x[o]=bx[e];st.y[o]=by[e];st.t[o]=Math.round(bt[e]*1e6);st.p[o]=bp[e]}
-   st.n+=m;if(m<bn){st.truncated=true;st.tEnd=tb;break}
-  }
-  if(k%6===0){setProg(k/frames.length,`Converting · ${fmtN(st.n)} events`);await sleep0()}
- }
- st.ms=performance.now()-t0all;
- return st;
-}
-
-/* ---------------- analysis ---------------- */
-function analyse(){
- const {W,H,dur}=src,N=W*H,n=EV.n;const span=EV.truncated?EV.tEnd:dur;
- const bins=Math.max(20,Math.min(400,Math.round(span*100))),bdt=span/bins;
- const on=new Float64Array(bins),off=new Float64Array(bins),cnt=new Uint32Array(N);
- let nOn=0;
- for(let i=0;i<n;i++){const b=Math.min(bins-1,Math.floor(EV.t[i]/1e6/bdt));if(EV.p[i]){on[b]++;nOn++}else off[b]++;cnt[EV.y[i]*W+EV.x[i]]++}
- for(let b=0;b<bins;b++){on[b]/=bdt;off[b]/=bdt}
- const noiseExp=(S.shot+S.leak)*span;const quietTh=noiseExp+3*Math.sqrt(noiseExp)+2;let quiet=0;for(let i=0;i<N;i++)if(cnt[i]<=quietTh)quiet++;
- let peak=0;for(let b=0;b<bins;b++)peak=Math.max(peak,on[b]+off[b]);
- const mean=n/Math.max(span,1e-6);
- const srcFps=src.kind==='demo'?120:S.fps;const frameBps=N*srcFps/S.slow;const evBps=mean*4;
- EV.stats={n,nOn,nOff:n-nOn,span,bins,bdt,on,off,peak,mean,quiet:quiet/N,frameBps,evBps,ratio:frameBps/Math.max(evBps,1),cnt,maxCnt:0};
- let mx=0;for(let i=0;i<N;i++)if(cnt[i]>mx)mx=cnt[i];EV.stats.maxCnt=mx;
- renderAnalysis();
-}
-function renderAnalysis(){
- const s=EV&&EV.stats;if(!s)return;
- const k=[[fmtN(s.n),'events in '+s.span.toFixed(2)+' s'],[fmtN(s.mean)+'ev/s','mean event rate'],[fmtN(s.peak)+'ev/s','peak rate (10 ms bins)'],[(s.quiet*100).toFixed(0)+' %','pixels that stayed quiet'],
-  [fmtB(s.evBps)+'/s','event bandwidth (est.)'],[fmtB(s.frameBps)+'/s','same scene as frames'],[s.ratio>=1?(s.ratio.toFixed(s.ratio<10?1:0)+'× less'):((1/s.ratio).toFixed(1)+'× more'),'data than frames'],[(s.nOn/Math.max(1,s.n)*100).toFixed(0)+' / '+(s.nOff/Math.max(1,s.n)*100).toFixed(0),'ON / OFF split, %']];
- $('#kpis').innerHTML=k.map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('');
- const v=[];
- if(s.quiet>0.7)v.push('Most of the scene is static. This is where event cameras shine: data only comes from the moving parts.');
- else if(s.quiet>0.35)v.push('A good part of the scene is static, so the event stream is fairly sparse.');
- else v.push('Most pixels are active. The camera is probably moving, or the scene has flicker or texture everywhere, so the data saving is small.');
- if(s.ratio>5)v.push(`The event stream is about ${s.ratio.toFixed(0)}× smaller than frames at this resolution.`);
- else if(s.ratio<1)v.push('Here events produce more data than frames would. Consider a higher threshold or a steadier camera.');
- if(s.peak>s.mean*8&&s.n>1000)v.push('Rate comes in sharp bursts. Look at the trace for flicker, exposure jumps or fast motion.');
- if(src.kind==='video'&&S.fps<=30&&S.slow===1)v.push('Recorded at 30 fps: fast motion is only coarsely timed. Re‑record in slow‑motion for better timing.');
- $('#verdict').innerHTML='<ul>'+v.map(x=>`<li>${x}</li>`).join('')+'</ul>';
-}
-
-/* ---------------- rendering ---------------- */
-const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
-const cvSrc=$('#cvSrc'),cvEv=$('#cvEv'),cv3d=$('#cv3d'),cvRate=$('#cvRate');
-let imgSrc,imgEv,acc,tsT,tsP;
-function darkCanvas(){if(S.bg!=='auto')return S.bg==='dark';const t=document.documentElement.dataset.theme;if(t)return t==='dark';return matchMedia('(prefers-color-scheme: dark)').matches}
-function pal(){const d=darkCanvas();return d?{bg:[13,16,20],on:[77,155,255],off:[255,99,105],ink:'#e8eaee',grid:'rgba(255,255,255,.18)'}:{bg:[255,255,255],on:[31,111,235],off:[229,72,77],ink:'#14171c',grid:'rgba(0,0,0,.18)'}}
-function setupCanvases(){
- const {W,H}=src;[cvSrc,cvEv].forEach(c=>{c.width=W;c.height=H});
- imgSrc=new ImageData(W,H);imgEv=new ImageData(W,H);acc=new Int32Array(W*H);tsT=new Float64Array(W*H);tsP=new Uint8Array(W*H);
-}
-function frameAt(t){const T=src.times;let lo=0,hi=T.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(T[m]<=t)lo=m;else hi=m-1}return lo}
-function drawSrc(){
- const g=src.frames[frameAt(tCur)],d=imgSrc.data;for(let i=0,j=0;j<g.length;i+=4,j++){d[i]=d[i+1]=d[i+2]=g[j];d[i+3]=255}
- cvSrc.getContext('2d').putImageData(imgSrc,0,0);
-}
-function drawEv(){
- const {W,H}=src,N=W*H,P=pal(),d=imgEv.data,t1=tCur*1e6,w=winMs()*1e3;
- const a=EV.lb(Math.max(0,t1-w)),b=EV.lb(t1+1);const stride=Math.max(1,Math.floor((b-a)/3e6));
- const mode=S.mode;
- const mix=(o,c,k)=>{d[o]=P.bg[0]+(c[0]-P.bg[0])*k;d[o+1]=P.bg[1]+(c[1]-P.bg[1])*k;d[o+2]=P.bg[2]+(c[2]-P.bg[2])*k;d[o+3]=255};
- if(mode==='ts'){
-  tsT.fill(-1e15);for(let e=a;e<b;e+=stride){const i=EV.y[e]*W+EV.x[e];tsT[i]=EV.t[e];tsP[i]=EV.p[e]}
-  const tau=w/3;for(let i=0,o=0;i<N;i++,o+=4){const dt=t1-tsT[i];if(dt>w*2)mix(o,P.on,0);else mix(o,tsP[i]?P.on:P.off,Math.exp(-dt/tau))}
- }else{
-  acc.fill(0);
-  if(mode==='cnt'){for(let e=a;e<b;e+=stride)acc[EV.y[e]*W+EV.x[e]]++;let mx=1;for(let i=0;i<N;i++)if(acc[i]>mx)mx=acc[i];const l=Math.log(mx+1);
-   const hot=darkCanvas()?[255,214,102]:[20,23,28];for(let i=0,o=0;i<N;i++,o+=4)mix(o,hot,acc[i]?Math.log(acc[i]+1)/l:0)}
-  else{for(let e=a;e<b;e+=stride)acc[EV.y[e]*W+EV.x[e]]+=EV.p[e]?1:-1;
-   if(mode==='ovl'){const g=src.frames[frameAt(tCur)];for(let i=0,o=0;i<N;i++,o+=4){const v=acc[i];if(v>0){d[o]=P.on[0];d[o+1]=P.on[1];d[o+2]=P.on[2]}else if(v<0){d[o]=P.off[0];d[o+1]=P.off[1];d[o+2]=P.off[2]}else{const q=g[i]*0.55;d[o]=d[o+1]=d[o+2]=q}d[o+3]=255}}
-   else for(let i=0,o=0;i<N;i++,o+=4){const v=acc[i];if(v===0)mix(o,P.on,0);else mix(o,v>0?P.on:P.off,Math.min(1,0.45+Math.abs(v)*0.18))}}
- }
- cvEv.getContext('2d').putImageData(imgEv,0,0);
- $('#rateNow').textContent=fmtN((b-a)/(w/1e6))+'ev/s now';
-}
-function draw3d(){
- const dpr=Math.min(2,devicePixelRatio||1),cw=cv3d.clientWidth,ch=cv3d.clientHeight;if(!cw)return;
- if(cv3d.width!==Math.round(cw*dpr)){cv3d.width=Math.round(cw*dpr);cv3d.height=Math.round(ch*dpr)}
- const c=cv3d.getContext('2d'),P=pal(),{W,H}=src;c.setTransform(dpr,0,0,dpr,0,0);
- c.fillStyle=`rgb(${P.bg})`;c.fillRect(0,0,cw,ch);
- const span=Math.max(winMs()*1e3*8,20e3),t1=tCur*1e6,a=EV.lb(Math.max(0,t1-span)),b=EV.lb(t1+1);
- const ar=H/W,L=1.6,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),sc=Math.min(cw,ch)*0.55;
- const proj=(X,Y,Z)=>{const x1=X*cy+Z*sy,z1=-X*sy+Z*cy,y1=Y*cp-z1*sp,z2=Y*sp+z1*cp,f=3/(3+z2);return[cw/2+x1*sc*f,ch/2+y1*sc*f]};
- // box
- c.strokeStyle=P.grid;c.lineWidth=1;const bxs=[[-.5,-ar/2],[.5,-ar/2],[.5,ar/2],[-.5,ar/2]];
- for(const z of[-L/2,L/2]){c.beginPath();bxs.forEach(([x,y],i)=>{const[u,v]=proj(x,y,z);i?c.lineTo(u,v):c.moveTo(u,v)});c.closePath();c.stroke()}
- bxs.forEach(([x,y])=>{const[u1,v1]=proj(x,y,-L/2),[u2,v2]=proj(x,y,L/2);c.beginPath();c.moveTo(u1,v1);c.lineTo(u2,v2);c.stroke()});
- const stride=Math.max(1,Math.ceil((b-a)/40000));const on=`rgb(${P.on})`,off=`rgb(${P.off})`;
- for(const pol of[1,0]){c.fillStyle=pol?on:off;for(let e=a;e<b;e+=stride){if(EV.p[e]!==pol)continue;const X=EV.x[e]/W-.5,Y=(EV.y[e]/W)-ar/2,Z=L/2-(t1-EV.t[e])/span*L;const[u,v]=proj(X,Y,Z);c.fillRect(u,v,1.6,1.6)}}
- c.fillStyle=P.ink;c.font='12px "IBM Plex Mono",monospace';const[u0,v0]=proj(.5,ar/2,L/2),[u1,v1]=proj(.5,ar/2,-L/2);
- c.fillText('now',u0+6,v0);c.fillText('−'+(span/1e3).toFixed(0)+' ms',u1+6,v1);
-}
-function drawRate(){
- const s=EV&&EV.stats;if(!s)return;const dpr=Math.min(2,devicePixelRatio||1),cw=cvRate.clientWidth,ch=cvRate.clientHeight;if(!cw)return;
- if(cvRate.width!==Math.round(cw*dpr)){cvRate.width=Math.round(cw*dpr);cvRate.height=Math.round(ch*dpr)}
- const c=cvRate.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,cw,ch);
- const col=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
- let mx=0;for(let b=0;b<s.bins;b++)mx=Math.max(mx,s.on[b],s.off[b]);mx=mx||1;
- const padB=16,hh=ch-padB-4;c.strokeStyle=col('--line');c.beginPath();c.moveTo(0,ch-padB+.5);c.lineTo(cw,ch-padB+.5);c.stroke();
- const line=(arr,color)=>{c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();for(let b=0;b<s.bins;b++){const x=(b+.5)/s.bins*cw,y=4+hh-arr[b]/mx*hh;b?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()};
- line(s.off,col('--off'));line(s.on,col('--on'));
- c.fillStyle=col('--mute');c.font='12px "IBM Plex Mono",monospace';c.fillText('max per polarity '+fmtN(mx)+'ev/s',4,14);
- c.textAlign='right';c.fillText(s.span.toFixed(2)+' s',cw-4,ch-3);c.textAlign='left';c.fillText('0 s',4,ch-3);
- const x=tCur/s.span*cw;c.strokeStyle=col('--ink');c.lineWidth=1;c.beginPath();c.moveTo(x,0);c.lineTo(x,ch-padB);c.stroke();
-}
-function drawAll(){
- if(!src||!EV)return;
- if(S.view==='3d')draw3d();else{drawEv();if(S.view==='side')drawSrc()}
- drawRate();
- $('#tRead').textContent=tCur.toFixed(3)+' s';$('#scrub').value=Math.round(tCur/Math.max(src.dur,1e-6)*1000);
-}
-let lastTs=0;
-function tick(ts){
- const dt=Math.min(0.1,(ts-lastTs)/1000);lastTs=ts;
- if(playing&&src){tCur+=dt*S.speed;if(tCur>src.dur){if(rec)stopRec();tCur=0}dirty=true}
- if(dirty){dirty=false;drawAll()}
- requestAnimationFrame(tick);
-}
-requestAnimationFrame(tick);
-
-/* ---------------- UI wiring ---------------- */
-function setProg(f,txt){$('#progWrap').classList.remove('hidden');$('#prog').style.width=(f*100).toFixed(1)+'%';$('#progTxt').textContent=txt}
-function endProg(txt){$('#prog').style.width='100%';$('#progTxt').textContent=txt||'';setTimeout(()=>{if(!busy)$('#progWrap').classList.add('hidden')},1500)}
-let busy=false;
-async function loadSource(getter){
- const token=++job;busy=true;$('#bCancel').classList.remove('hidden');selectTab('input');
- try{
-  setProg(0,'Opening video…');const s=await getter(token);if(!s||token!==job)return;
-  src=s;tCur=Math.min(src.dur*0.3,1);setupCanvases();
-  $('#srcInfo').textContent=`${src.name} · ${src.srcW}×${src.srcH} → ${src.W}×${src.H} · ${src.frames.length} frames · ${src.dur.toFixed(2)} s`+(src.capped?' · shortened to fit memory':'');
-  $('#bReload').disabled=src.kind!=='video';
-  await runConvert(token);
- }catch(e){toast(e.message||String(e),6000);$('#progTxt').textContent=e.message||String(e)}
- finally{if(token===job){busy=false;$('#bCancel').classList.add('hidden')}}
-}
-async function runConvert(token=++job){
- if(!src)return;busy=true;
- const st=await convert(token);if(!st||token!==job)return;
- EV=st;analyse();endProg(`Done: ${fmtN(EV.n)} events in ${(EV.ms/1000).toFixed(1)} s`+(EV.truncated?' · stopped at 12 M events':''));
- $('#convInfo').textContent=`${fmtN(EV.n)} events · converted in ${(EV.ms/1000).toFixed(1)} s`+(EV.truncated?'. Hit the 12 M event limit: raise the threshold or shorten the clip.':'');
- $('#empty').classList.add('hidden');['#screens','#playUI','#chartUI'].forEach(s=>$(s).classList.remove('hidden'));
- ['#xBundle','#xCsv','#xVid'].forEach(s=>$(s).disabled=false);
- applyView();dirty=true;busy=false;
-}
-const fileHandler=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)loadSource(tk=>readVideo(f,tk))};
-['#fRec','#fPick','#fRec2','#fPick2'].forEach(s=>$(s).addEventListener('change',fileHandler));
-['#bDemo','#bDemo2'].forEach(s=>$(s).addEventListener('click',()=>loadSource(async()=>{await sleep0();return makeDemo()})));
-$('#bReload').addEventListener('click',()=>{if(src&&src.file)loadSource(tk=>readVideo(src.file,tk))});
-$('#bCancel').addEventListener('click',()=>{job++;busy=false;$('#bCancel').classList.add('hidden');$('#progTxt').textContent='Cancelled.'});
-
-function selectTab(t){$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));if(t==='analyse')renderAnalysis()}
-$$('.tabs button').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
-
-function applyView(){
- $$('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
- $('#wSrc').classList.toggle('hidden',S.view!=='side');$('#wEv').classList.toggle('hidden',S.view==='3d');$('#w3d').classList.toggle('hidden',S.view!=='3d');
- $('#screens').classList.toggle('one',S.view!=='side');$('#mode').disabled=S.view==='3d';dirty=true;
-}
-$$('#viewSeg button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.view;saveS();applyView()}));
-$('#mode').value=S.mode;$('#mode').addEventListener('change',e=>{S.mode=e.target.value;saveS();dirty=true});
-$('#bPlay').addEventListener('click',()=>{playing=!playing;$('#bPlay').textContent=playing?'❚❚':'▶';$('#bPlay').setAttribute('aria-label',playing?'Pause':'Play')});
-$('#scrub').addEventListener('input',e=>{if(src){tCur=e.target.value/1000*src.dur;dirty=true}});
-$('#speed').value=String(S.speed);$('#speed').addEventListener('change',e=>{S.speed=+e.target.value;saveS()});
-const updWin=()=>{const m=winMs();$('#winRead').textContent=m<1?m.toFixed(2)+' ms':m<10?m.toFixed(1)+' ms':m.toFixed(0)+' ms'};
-$('#win').value=S.win;updWin();$('#win').addEventListener('input',e=>{S.win=+e.target.value;updWin();saveS();dirty=true});
-$('#bgSel').value=S.bg;$('#bgSel').addEventListener('change',e=>{S.bg=e.target.value;saveS();dirty=true});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>dirty=true);
-new MutationObserver(()=>dirty=true).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-const roRate=new ResizeObserver(()=>dirty=true);roRate.observe(cvRate);roRate.observe(cv3d);
-cvRate.addEventListener('click',e=>{if(!EV)return;const r=cvRate.getBoundingClientRect();tCur=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*EV.stats.span;dirty=true});
-// 3D drag
-let drag=null;cv3d.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,yaw,pitch];cv3d.setPointerCapture(e.pointerId)});
-cv3d.addEventListener('pointermove',e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.01;pitch=Math.max(-1.4,Math.min(1.4,drag[3]+(e.clientY-drag[1])*0.01));dirty=true});
-cv3d.addEventListener('pointerup',()=>drag=null);cv3d.addEventListener('pointercancel',()=>drag=null);
-document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if(e.code==='Space'&&src&&EV){e.preventDefault();$('#bPlay').click()}});
-
-// input settings
-const bindSel=(id,k,cb)=>{const el=$(id);el.value=String(S[k]);el.addEventListener('change',()=>{S[k]=+el.value;saveS();cb&&cb()})};
-bindSel('#sWidth','width');bindSel('#sFps','fps');
-const bindRange=(id,k,out,f)=>{const el=$(id);el.value=S[k];const u=()=>{$(out).textContent=f(S[k])};u();el.addEventListener('input',()=>{S[k]=+el.value;u();saveS()})};
-bindRange('#sSlow','slow','#vSlow',v=>v+'×');bindRange('#sMax','maxSec','#vMax',v=>v+' s');
-
-// sensor panel
-function renderPresets(){$('#presets').innerHTML=PRESETS.map(p=>`<button data-p="${p.id}" aria-pressed="${S.preset===p.id}">${p.name}<small>${p.sub}</small></button>`).join('')}
-function renderParams(){$('#params').innerHTML=PARAMS.map(p=>`<div class="field" style="margin-bottom:10px"><label for="pr-${p.k}">${p.label}</label><span class="num" id="pv-${p.k}">${p.fmt(S[p.k])}</span><input type="range" id="pr-${p.k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${S[p.k]}"></div>`).join('')}
-renderPresets();renderParams();
-let recT=0;const reconvert=()=>{clearTimeout(recT);recT=setTimeout(()=>{if(src&&!busy)runConvert()},350)};
-$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRESETS.find(x=>x.id===b.dataset.p);Object.assign(S,p.p);S.preset=p.id;saveS();renderPresets();renderParams();reconvert()});
-$('#params').addEventListener('input',e=>{const p=PARAMS.find(x=>'pr-'+x.k===e.target.id);if(!p)return;S[p.k]=+e.target.value;$('#pv-'+p.k).textContent=p.fmt(S[p.k]);S.preset='';renderPresets();saveS();reconvert()});
-
-/* ---------------- export ---------------- */
-const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
-function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
-const enc=new TextEncoder();
-function zip(files){
- const parts=[],cen=[];let off=0;
- for(const f of files){
-  const nm=enc.encode(f.name),d=f.data,crc=crc32(d),h=new DataView(new ArrayBuffer(30));
-  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,0,true);h.setUint16(12,33,true);
-  h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
-  parts.push(h.buffer,nm,d);
-  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
-  c.setUint16(12,0,true);c.setUint16(14,33,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);
-  c.setUint32(42,off,true);cen.push(c.buffer,nm);off+=30+nm.length+d.length;
- }
- const cs=cen.reduce((a,b)=>a+b.byteLength,0),e=new DataView(new ArrayBuffer(22));
- e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
- return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
-}
-function npy(arr,descr){
- let hdr=`{'descr': '${descr}', 'fortran_order': False, 'shape': (${arr.length},), }`;const pad=(64-((10+hdr.length+1)%64))%64;hdr+=' '.repeat(pad)+'\n';
- const out=new Uint8Array(10+hdr.length+arr.byteLength);out.set([0x93,78,85,77,80,89,1,0]);out[8]=hdr.length&255;out[9]=hdr.length>>8;out.set(enc.encode(hdr),10);
- out.set(new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength),10+hdr.length);return out;
-}
-function datFile(){
- const n=EV.n,{W,H}=src,now=new Date().toISOString().replace('T',' ').slice(0,19);
- const head=enc.encode(`% Data file containing CD events.\n% Version 2\n% Date ${now}\n% Height ${H}\n% Width ${W}\n% Generator EventLens (converted from RGB video, synthetic)\n`);
- const out=new Uint8Array(head.length+2+n*8);out.set(head);out[head.length]=0x0C;out[head.length+1]=8;
- const dv=new DataView(out.buffer,head.length+2);for(let i=0;i<n;i++){dv.setUint32(i*8,EV.t[i],true);dv.setUint32(i*8+4,(EV.x[i]&0x3FFF)|((EV.y[i]&0x3FFF)<<14)|((EV.p[i]&0xF)<<28),true)}
- return out;
-}
-function meta(){
- const s=EV.stats,P={};PARAMS.forEach(p=>P[p.k]=S[p.k]);
- return {generator:'EventLens',note:'Synthetic events converted from frame-based video. Timing is interpolated between frames; not real sensor data.',
-  source:{name:src.name,kind:src.kind,original_resolution:[src.srcW,src.srcH],frames_read:src.frames.length,frames_per_second_read:src.kind==='demo'?120:S.fps,slow_motion_factor:S.slow,duration_s:+src.dur.toFixed(6)},
-  sensor:{width:src.W,height:src.H,preset:S.preset||'custom',contrast_threshold_on:P.thrOn,contrast_threshold_off:P.thrOff,threshold_sigma:P.sigma,refractory_ms:P.refr,shot_noise_hz_per_px:P.shot,leak_hz_per_px:P.leak,log_floor:P.eps,seed:1234},
-  format:{t:'uint32 microseconds',x:'uint16',y:'uint16',p:'uint8, 1=ON 0=OFF',dat:'Prophesee-style DAT v2 CD: uint32 ts, uint32 x|(y<<14)|(p<<28)'},
-  stats:{events:s.n,on:s.nOn,off:s.nOff,mean_rate_ev_s:Math.round(s.mean),peak_rate_ev_s:Math.round(s.peak),quiet_pixel_fraction:+s.quiet.toFixed(4),est_event_bandwidth_B_s:Math.round(s.evBps),frame_bandwidth_B_s:Math.round(s.frameBps),truncated:EV.truncated},
-  created:new Date().toISOString()};
-}
-const README=`EventLens research bundle
-=========================
-Synthetic event-camera data converted from an ordinary video. See metadata.json
-for the sensor settings, source information and statistics.
-
-Files
-  x.npy, y.npy  uint16 pixel coordinates (working resolution, origin top-left)
-  t.npy         uint32 timestamps in microseconds, sorted
-  p.npy         uint8 polarity, 1 = ON (brighter), 0 = OFF (darker)
-  events.dat    the same events in a Prophesee-style DAT (CD, v2) file
-  metadata.json settings + stats
-
-Python (NumPy)
-  import numpy as np
-  x, y, t, p = (np.load(f + '.npy') for f in 'xytp')
-
-Read events.dat without Metavision
-  import numpy as np
-  raw = open('events.dat', 'rb').read()
-  i = 0
-  while raw[i:i+1] == b'%':
-      i = raw.index(b'\\n', i) + 1
-  i += 2                                   # event type + event size bytes
-  ev = np.frombuffer(raw[i:], dtype=[('t', '<u4'), ('d', '<u4')])
-  t = ev['t']; x = ev['d'] & 0x3FFF; y = (ev['d'] >> 14) & 0x3FFF; p = ev['d'] >> 28
-
-Tonic / other tools
-  Build a structured array with fields x, y, t, p from the .npy files.
-
-Limitations
-  Timestamps are interpolated between video frames, the dynamic range is the
-  phone's, and motion blur and compression become events. Use for prototyping,
-  teaching and comparing scenes, not as a substitute for a real sensor.
-`;
-const base=()=>(src.name||'clip').replace(/\.[^.]+$/,'').replace(/[^\w\-]+/g,'_').slice(0,40)||'clip';
-async function saveFile(name,blob){
- if(window.AndroidBridge){try{await androidSave(name,blob);toast('Saved to Downloads/EventLens/'+name,4000)}catch(e){toast('Could not save: '+e.message,5000)}return}
- let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){dl=null}
- if(dl){try{await dl.save({filename:name,data:blob});toast('Saved '+name)}catch(e){const c=e&&e.code;
-   if(c==='declined')toast('Save cancelled.');else if(c==='host_unavailable')toast('This app cannot save files here. Open EventLens in your phone browser to save.',6000);else if(c==='too_large')toast('File too large to save here. Try a shorter clip or lower resolution.',6000);else toast('Could not save ('+(c||'error')+').',5000)}
-  return}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Downloading '+name);
-}
-async function androidSave(name,blob){
- const B=window.AndroidBridge;if(!B.begin(name,blob.type||'application/octet-stream'))throw new Error('could not create file');
- const CH=3*262144;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(blob.slice(o,o+CH))});B.chunk(b64)}
- if(!B.end())throw new Error('write failed');
-}
-$('#xBundle').addEventListener('click',async()=>{
- if(!EV)return;const n=EV.n;toast('Building bundle…');await sleep0();
- const files=[{name:'x.npy',data:npy(EV.x.subarray(0,n),'<u2')},{name:'y.npy',data:npy(EV.y.subarray(0,n),'<u2')},{name:'t.npy',data:npy(EV.t.subarray(0,n),'<u4')},{name:'p.npy',data:npy(EV.p.subarray(0,n),'|u1')},
-  {name:'events.dat',data:datFile()},{name:'metadata.json',data:enc.encode(JSON.stringify(meta(),null,2))},{name:'README.txt',data:enc.encode(README)}];
- await saveFile(`eventlens_${base()}.zip`,zip(files));
-});
-$('#xCsv').addEventListener('click',async()=>{
- if(!EV)return;const n=EV.n;if(n>3e6)toast('Large file: '+fmtN(n)+' rows…',3000);await sleep0();
- const parts=['t_us,x,y,p\n'];for(let o=0;o<n;o+=100000){let s='';const e=Math.min(n,o+100000);for(let i=o;i<e;i++)s+=EV.t[i]+','+EV.x[i]+','+EV.y[i]+','+EV.p[i]+'\n';parts.push(s)}
- await saveFile(`eventlens_${base()}.csv`,new Blob(parts,{type:'text/csv'}));
-});
-// event video recording
-let rec=null,recCv,recCtx,recRaf;
-function stopRec(){if(!rec)return;cancelAnimationFrame(recRaf);const r=rec;rec=null;playing=false;$('#bPlay').textContent='▶';r.stop();$('#xVid').textContent='Event video for slides (.webm)'}
-$('#xVid').addEventListener('click',()=>{
- if(rec){stopRec();return}
- if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('Video recording is not supported in this browser.',5000);return}
- if(S.view==='3d'){S.view='events';applyView()}
- const types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'];const type=types.find(t=>MediaRecorder.isTypeSupported(t));if(!type){toast('No supported video format.',5000);return}
- const ext=type.startsWith('video/mp4')?'mp4':'webm';
- const sc=Math.max(1,Math.floor(960/src.W));recCv=document.createElement('canvas');recCv.width=src.W*sc;recCv.height=src.H*sc+(src.H*sc>=360?36:24);recCtx=recCv.getContext('2d');
- const stream=recCv.captureStream(30),chunks=[];rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6e6});
- rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- rec.onstop=()=>saveFile(`eventlens_${base()}_events.${ext}`,new Blob(chunks,{type:type.split(';')[0]}));
- const P=()=>pal();const frame=()=>{const p=P();recCtx.imageSmoothingEnabled=false;recCtx.fillStyle=`rgb(${p.bg})`;recCtx.fillRect(0,0,recCv.width,recCv.height);recCtx.drawImage(cvEv,0,0,src.W*sc,src.H*sc);
-  recCtx.fillStyle=p.ink;recCtx.font=`${recCv.height-src.H*sc>30?18:13}px "IBM Plex Mono",monospace`;recCtx.fillText(`t = ${tCur.toFixed(4)} s   window ${$('#winRead').textContent}   speed ${S.speed}×   EventLens (synthetic)`,10,recCv.height-9);recRaf=requestAnimationFrame(frame)};
- tCur=0;dirty=true;frame();rec.start(500);playing=true;$('#bPlay').textContent='❚❚';$('#xVid').textContent='Stop recording';
- toast(`Recording ${(src.dur/S.speed).toFixed(0)} s of playback… tap again to stop early.`,4000);
-});
-
-applyView();
+EL.header('home');EL.footer();
+EL.$('#mods').innerHTML=EL.MODULES.map((m,i)=>`<a class="mod" href="${m.file}"><span class="n">${String(i+1).padStart(2,'0')} · ${m.level} · ${m.min} min</span><b>${m.title}</b><p>${m.blurb}</p><span class="k">${m.concept}</span></a>`).join('');
+// hero animation: spinning fan + moving ball through the DVS model
+const c=EL.$('#hero'),W=192,H=108,ctx=c.getContext('2d'),img=ctx.createImageData(W,H),S=new EL.Sensor(W,H,{thrOn:0.18,thrOff:0.18,sigma:0.02,shot:0.05}),ev=new EL.Events(1<<16),L=new Float32Array(W*H);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;let t=0;
+function scene(t){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=x-62,dy=y-54,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-t*5;let v=30+((x*7+y*13)%23);
+ if(r<40&&r>6&&Math.cos(3*a)>0.55)v=220;if(r<=6)v=8;const bx=140+28*Math.sin(t*2.3),by=80-Math.abs(Math.sin(t*3.1))*55;if(Math.hypot(x-bx,y-by)<9)v=240;L[y*W+x]=Math.log(v+5)}}
+function frame(){const dt=1/240;for(let k=0;k<4;k++){scene(t+dt);S.step(L,t,t+dt,ev);t+=dt}ev.dropBefore(t-0.05);EL.renderEvents(ev,img,W,t,0.02,'pol',{pal:{bg:[8,10,13],on:[77,155,255],off:[255,99,105],hot:[255,214,102]}});ctx.putImageData(img,0,0);if(!reduce)requestAnimationFrame(frame)}
+scene(0);S.reset(L);frame();if(reduce){for(let i=0;i<30;i++){scene(t+1/240);S.step(L,t,t+1/240,ev);t+=1/240}EL.renderEvents(ev,img,W,t,0.03,'pol',{pal:{bg:[8,10,13],on:[77,155,255],off:[255,99,105]}});ctx.putImageData(img,0,0)}
 }
 </script>
 </body>

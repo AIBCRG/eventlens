@@ -1,0 +1,15 @@
+{
+  "name": "eventlens-lab",
+  "version": "1.0.0",
+  "description": "Browser-native teaching suite and simulation engine for event cameras",
+  "main": "assets/el-core.js",
+  "scripts": {
+    "test": "node --test tests/core.test.js",
+    "check-exports": "python3 tests/check_exports.py"
+  },
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "https://github.com/AIBCRG/eventlens.git" },
+  "homepage": "https://aibcrg.github.io/eventlens/",
+  "keywords": ["event camera", "dvs", "neuromorphic", "education", "simulation"],
+  "license": "MIT"
+}

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use EventLens Lab, please cite it as below."
+title: "EventLens Lab: a browser-native teaching suite and simulation engine for event cameras"
+version: 1.0.0
+date-released: 2026-12-01
+license: MIT
+repository-code: "https://github.com/AIBCRG/eventlens"
+url: "https://aibcrg.github.io/eventlens/"
+type: software
+authors:
+  - family-names: "Lastname"        # TODO: replace with real author names and ORCIDs
+    given-names: "Firstname"
+    affiliation: "AIBCRG"
+keywords:
+  - event camera
+  - dynamic vision sensor
+  - neuromorphic vision
+  - education
+  - simulation
+  - JavaScript
